@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, fireEvent } from "@testing-library/react";
+import { render, fireEvent, act } from "@testing-library/react";
 import { EvalBar } from "@/components/EvalBar";
 import { ChessBoardPanel } from "@/components/ChessBoardPanel";
 import { EngineLinesPanel } from "@/components/EngineLinesPanel";
@@ -136,19 +136,47 @@ describe("EngineLinesPanel branding & arrow legend", () => {
 });
 
 describe("Tooltip", () => {
-  it("renders title and short usage context inside role=tooltip", () => {
-    const { getByRole, getByText } = render(
-      <Tooltip
-        title="Reset Board"
-        description="Clear all moves and start fresh from the opening position."
-      >
-        <button type="button">Reset</button>
-      </Tooltip>
-    );
-    const tip = getByRole("tooltip");
-    expect(tip.textContent).toContain("Reset Board");
-    expect(tip.textContent).toContain("Clear all moves and start fresh");
-    expect(getByText("Reset")).toBeTruthy();
+  it("opens quickly (~150ms) on mouse/trackpad hover, ignores touch, and closes on leave", () => {
+    vi.useFakeTimers();
+    try {
+      const { queryByRole, getByRole, getByText } = render(
+        <Tooltip
+          title="Reset Board"
+          description="Clear all moves and start fresh from the opening position."
+        >
+          <button type="button">Reset</button>
+        </Tooltip>
+      );
+
+      const wrapper = getByText("Reset").parentElement!;
+      expect(queryByRole("tooltip")).toBeNull();
+
+      // Touch interaction should NOT open tooltip
+      fireEvent.touchStart(wrapper);
+      fireEvent.pointerEnter(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(queryByRole("tooltip")).toBeNull();
+
+      // After touch window passes, mouse / trackpad hover opens within 160ms (well under 0.5s)
+      act(() => {
+        vi.advanceTimersByTime(700);
+      });
+      fireEvent.pointerEnter(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(160);
+      });
+      const tip = getByRole("tooltip");
+      expect(tip.textContent).toContain("Reset Board");
+      expect(tip.textContent).toContain("Clear all moves and start fresh");
+
+      // Leaving hides immediately
+      fireEvent.pointerLeave(wrapper);
+      expect(queryByRole("tooltip")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
