@@ -4,6 +4,7 @@ import React from "react";
 import { Pause, Play, Infinity as InfinityIcon, Upload, Cpu, AlertTriangle } from "lucide-react";
 import type { EngineSnapshot, EngineVariant } from "@/lib/engineClient";
 import { formatEvalScore } from "@/lib/wdl";
+import { Tooltip } from "./Tooltip";
 
 export interface EngineLinesPanelProps {
   status: "loading" | "ready" | "error";
@@ -43,9 +44,9 @@ export function EngineLinesPanel({
   onUploadCustomNnue,
 }: EngineLinesPanelProps) {
   return (
-    <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg overflow-hidden">
+    <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg">
       {/* Header Bar */}
-      <div className="flex items-center justify-between px-3 py-2 bg-neutral-950/70 border-b border-neutral-800 gap-2">
+      <div className="flex items-center justify-between px-3 py-2 bg-neutral-950/70 border-b border-neutral-800 rounded-t-lg gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Cpu className="w-4 h-4 text-emerald-400 shrink-0" />
           <div className="truncate">
@@ -54,28 +55,48 @@ export function EngineLinesPanel({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleInfinite}
-            disabled={status !== "ready"}
-            title={infiniteMode ? "Switch to standard depth" : "Go Deeper (Infinite Search)"}
-            className={`p-1.5 rounded text-xs transition ${
+          <Tooltip
+            title={infiniteMode ? "Deep Search On" : "Go Deeper (Infinite)"}
+            description={
               infiniteMode
-                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                : "bg-neutral-800 text-neutral-400 hover:text-neutral-100"
-            }`}
+                ? "Click to return to standard depth limit and save battery."
+                : "Keep AddyIntelligence calculating deeper on tough positions."
+            }
+            align="right"
           >
-            <InfinityIcon className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onTogglePause}
-            disabled={status !== "ready"}
-            title="Pause / Resume Engine (Space)"
-            className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition"
+            <button
+              type="button"
+              onClick={onToggleInfinite}
+              disabled={status !== "ready"}
+              aria-label="Toggle Deep Infinite Search"
+              className={`p-1.5 rounded text-xs transition ${
+                infiniteMode
+                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                  : "bg-neutral-800 text-neutral-400 hover:text-neutral-100"
+              }`}
+            >
+              <InfinityIcon className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+          <Tooltip
+            title={paused ? "Resume Analysis (Space)" : "Pause Analysis (Space)"}
+            description={
+              paused
+                ? "Restart live evaluation and move arrows for this position."
+                : "Temporarily stop calculations to save battery or inspect quietly."
+            }
+            align="right"
           >
-            {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-          </button>
+            <button
+              type="button"
+              onClick={onTogglePause}
+              disabled={status !== "ready"}
+              aria-label="Pause or Resume Analysis"
+              className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 transition"
+            >
+              {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -201,7 +222,7 @@ export function EngineLinesPanel({
           })}
           {/* Arrow Color Legend */}
           <div
-            className="px-3 py-2 bg-neutral-950/60 border-t border-neutral-800/80 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-neutral-300"
+            className="px-3 py-2 bg-neutral-950/60 border-t border-neutral-800/80 rounded-b-lg flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-neutral-300"
             data-testid="arrow-color-legend"
           >
             <span className="font-bold text-neutral-100">Arrows:</span>

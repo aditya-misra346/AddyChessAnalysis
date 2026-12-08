@@ -13,6 +13,7 @@ import {
 import { getMainlineIds, type MoveNode, type MoveTree } from "@/lib/moveTree";
 import { CLASSIFICATION_META } from "./ChessBoardPanel";
 import type { OpeningInfo } from "@/lib/ecoBook";
+import { Tooltip } from "./Tooltip";
 
 export interface MoveTreePanelProps {
   tree: MoveTree;
@@ -134,9 +135,9 @@ export function MoveTreePanel({
   };
 
   return (
-    <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg flex flex-col overflow-hidden">
+    <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg flex flex-col">
       {/* Opening Banner */}
-      <div className="px-3 py-2 bg-neutral-950/60 border-b border-neutral-800 flex items-center justify-between gap-2 text-sm font-bold">
+      <div className="px-3 py-2 bg-neutral-950/60 border-b border-neutral-800 rounded-t-lg flex items-center justify-between gap-2 text-sm font-bold">
         <div className="flex items-center gap-1.5 min-w-0 text-neutral-100 truncate">
           <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
           <span className="truncate">
@@ -145,24 +146,36 @@ export function MoveTreePanel({
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {canPromote && (
-            <button
-              type="button"
-              onClick={() => onPromoteVariation(tree.currentId)}
-              title="Promote variation to mainline"
-              className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-emerald-400"
+            <Tooltip
+              title="Promote Variation"
+              description="Make this sideline the main line of the game."
+              align="right"
             >
-              <ArrowUpCircle className="w-3.5 h-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={() => onPromoteVariation(tree.currentId)}
+                aria-label="Promote variation to mainline"
+                className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-emerald-400"
+              >
+                <ArrowUpCircle className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
           )}
           {tree.currentId !== tree.rootId && (
-            <button
-              type="button"
-              onClick={() => onDeleteFromNode(tree.currentId)}
-              title="Delete from this move"
-              className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-red-400"
+            <Tooltip
+              title="Delete From Here"
+              description="Remove this move and any following moves in this branch."
+              align="right"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={() => onDeleteFromNode(tree.currentId)}
+                aria-label="Delete from this move"
+                className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-red-400"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
           )}
         </div>
       </div>
@@ -188,39 +201,47 @@ export function MoveTreePanel({
       </div>
 
       {/* Navigation Footer */}
-      <div className="grid grid-cols-4 border-t border-neutral-800 bg-neutral-950/60">
-        <button
-          type="button"
-          onClick={onStepStart}
-          title="First move (Home)"
-          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
-        >
-          <ChevronFirst className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onStepBack}
-          title="Previous move (←)"
-          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onStepForward}
-          title="Next move (→)"
-          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onStepEnd}
-          title="Last move (End)"
-          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
-        >
-          <ChevronLast className="w-4 h-4" />
-        </button>
+      <div className="grid grid-cols-4 border-t border-neutral-800 bg-neutral-950/60 rounded-b-lg">
+        <Tooltip title="First Move (Home)" description="Jump back to the starting position." position="top" align="left" className="w-full">
+          <button
+            type="button"
+            onClick={onStepStart}
+            aria-label="First move"
+            className="w-full py-2.5 sm:py-2 rounded-bl-lg flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
+          >
+            <ChevronFirst className="w-4 h-4" />
+          </button>
+        </Tooltip>
+        <Tooltip title="Previous Move (←)" description="Step backward one move." position="top" align="center" className="w-full">
+          <button
+            type="button"
+            onClick={onStepBack}
+            aria-label="Previous move"
+            className="w-full py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        </Tooltip>
+        <Tooltip title="Next Move (→)" description="Step forward one move." position="top" align="center" className="w-full">
+          <button
+            type="button"
+            onClick={onStepForward}
+            aria-label="Next move"
+            className="w-full py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </Tooltip>
+        <Tooltip title="Last Move (End)" description="Jump to the end of the current line." position="top" align="right" className="w-full">
+          <button
+            type="button"
+            onClick={onStepEnd}
+            aria-label="Last move"
+            className="w-full py-2.5 sm:py-2 rounded-br-lg flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
+          >
+            <ChevronLast className="w-4 h-4" />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

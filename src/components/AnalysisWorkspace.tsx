@@ -61,6 +61,7 @@ import { BoardEditorModal } from "./BoardEditorModal";
 import { ImportExportModal } from "./ImportExportModal";
 import { PlayEngineControls } from "./PlayEngineControls";
 import { SettingsDrawer } from "./SettingsDrawer";
+import { Tooltip } from "./Tooltip";
 
 type RightTab = "analysis" | "review" | "play";
 
@@ -572,57 +573,91 @@ export function AnalysisWorkspace() {
         </div>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowImport(true)}
+          <Tooltip
             title="Import / Export PGN & FEN"
-            className="min-h-[36px] min-w-[36px] px-2.5 sm:px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+            description="Paste a game to analyze or copy your current position and moves."
+            align="right"
           >
-            <FileText className="w-4 h-4 text-emerald-400" />
-            <span className="hidden sm:inline">PGN / FEN</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowEditor(true)}
+            <button
+              type="button"
+              onClick={() => setShowImport(true)}
+              aria-label="Import or Export PGN and FEN"
+              className="min-h-[36px] min-w-[36px] px-2.5 sm:px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+            >
+              <FileText className="w-4 h-4 text-emerald-400" />
+              <span className="hidden sm:inline">PGN / FEN</span>
+            </button>
+          </Tooltip>
+
+          <Tooltip
             title="Board Editor"
-            className="min-h-[36px] min-w-[36px] px-2.5 sm:px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+            description="Place pieces freely to set up custom puzzles or endgame positions."
+            align="right"
           >
-            <Grid2X2 className="w-4 h-4 text-sky-400" />
-            <span className="hidden sm:inline">Editor</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setFlipped((f) => !f)}
+            <button
+              type="button"
+              onClick={() => setShowEditor(true)}
+              aria-label="Open Board Editor"
+              className="min-h-[36px] min-w-[36px] px-2.5 sm:px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+            >
+              <Grid2X2 className="w-4 h-4 text-sky-400" />
+              <span className="hidden sm:inline">Editor</span>
+            </button>
+          </Tooltip>
+
+          <Tooltip
             title="Flip Board (F)"
-            className="min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
+            description="Rotate the board to view from White's or Black's perspective."
+            align="right"
           >
-            <RotateCw className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTree(createTree(START_FEN));
-              setReviewSummary(null);
-              if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-              setRetryQueue([]);
-              setPlayActive(false);
-              setPlayGameOver(null);
-              setGameOverDismissedNodeId(null);
-            }}
-            title="Reset to Starting Position"
-            className="min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
+            <button
+              type="button"
+              onClick={() => setFlipped((f) => !f)}
+              aria-label="Flip Board"
+              className="min-h-[36px] min-w-[36px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
+            >
+              <RotateCw className="w-4 h-4" />
+            </button>
+          </Tooltip>
+
+          <Tooltip
+            title="Reset Board"
+            description="Clear all moves and start fresh from the opening position."
+            align="right"
           >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSettings(true)}
+            <button
+              type="button"
+              onClick={() => {
+                setTree(createTree(START_FEN));
+                setReviewSummary(null);
+                if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+                setRetryQueue([]);
+                setPlayActive(false);
+                setPlayGameOver(null);
+                setGameOverDismissedNodeId(null);
+              }}
+              aria-label="Reset to Starting Position"
+              className="min-h-[36px] min-w-[36px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </Tooltip>
+
+          <Tooltip
             title="Engine & Board Settings"
-            className="min-h-[36px] min-w-[36px] px-2.5 sm:px-3 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-600/40 text-emerald-300 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+            description="Adjust CPU threads, engine lines, board colors, and sound effects."
+            align="right"
           >
-            <Sliders className="w-4 h-4" />
-            <span className="hidden sm:inline">Settings</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              aria-label="Engine and Board Settings"
+              className="min-h-[36px] min-w-[36px] px-2.5 sm:px-3 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-600/40 text-emerald-300 text-sm font-bold inline-flex items-center justify-center gap-1.5"
+            >
+              <Sliders className="w-4 h-4" />
+              <span className="hidden sm:inline">Settings</span>
+            </button>
+          </Tooltip>
         </div>
       </header>
 
@@ -780,39 +815,60 @@ export function AnalysisWorkspace() {
         <div className="space-y-3 w-full max-w-[640px] mx-auto lg:max-w-none">
           {/* Panel Mode Tabs */}
           <div className="grid grid-cols-3 bg-neutral-900 border border-neutral-800 rounded-lg p-1 text-sm font-bold">
-            <button
-              type="button"
-              onClick={() => setActiveTab("analysis")}
-              className={`py-2 rounded inline-flex items-center justify-center gap-1.5 transition ${
-                activeTab === "analysis"
-                  ? "bg-neutral-800 text-emerald-400 shadow"
-                  : "text-neutral-300 hover:text-white"
-              }`}
+            <Tooltip
+              title="Analysis Mode"
+              description="Explore moves freely with live lines, arrows, and evaluation graph."
+              align="left"
+              className="w-full"
             >
-              <ListTree className="w-4 h-4" /> Analysis
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("review")}
-              className={`py-2 rounded inline-flex items-center justify-center gap-1.5 transition ${
-                activeTab === "review"
-                  ? "bg-neutral-800 text-emerald-400 shadow"
-                  : "text-neutral-300 hover:text-white"
-              }`}
+              <button
+                type="button"
+                onClick={() => setActiveTab("analysis")}
+                className={`w-full py-2 rounded inline-flex items-center justify-center gap-1.5 transition ${
+                  activeTab === "analysis"
+                    ? "bg-neutral-800 text-emerald-400 shadow"
+                    : "text-neutral-300 hover:text-white"
+                }`}
+              >
+                <ListTree className="w-4 h-4" /> Analysis
+              </button>
+            </Tooltip>
+            <Tooltip
+              title="Game Review"
+              description="Grade every move for accuracy, blunders, and brilliant plays."
+              align="center"
+              className="w-full"
             >
-              <Sparkles className="w-4 h-4" /> Review
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("play")}
-              className={`py-2 rounded inline-flex items-center justify-center gap-1.5 transition ${
-                activeTab === "play"
-                  ? "bg-neutral-800 text-amber-400 shadow"
-                  : "text-neutral-300 hover:text-white"
-              }`}
+              <button
+                type="button"
+                onClick={() => setActiveTab("review")}
+                className={`w-full py-2 rounded inline-flex items-center justify-center gap-1.5 transition ${
+                  activeTab === "review"
+                    ? "bg-neutral-800 text-emerald-400 shadow"
+                    : "text-neutral-300 hover:text-white"
+                }`}
+              >
+                <Sparkles className="w-4 h-4" /> Review
+              </button>
+            </Tooltip>
+            <Tooltip
+              title="Play vs AddyIntelligence"
+              description="Play a game from this position as White or Black at any rating."
+              align="right"
+              className="w-full"
             >
-              <Swords className="w-4 h-4" /> Play
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("play")}
+                className={`w-full py-2 rounded inline-flex items-center justify-center gap-1.5 transition ${
+                  activeTab === "play"
+                    ? "bg-neutral-800 text-amber-400 shadow"
+                    : "text-neutral-300 hover:text-white"
+                }`}
+              >
+                <Swords className="w-4 h-4" /> Play
+              </button>
+            </Tooltip>
           </div>
 
           <EngineLinesPanel

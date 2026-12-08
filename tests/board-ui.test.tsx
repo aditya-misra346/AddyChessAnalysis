@@ -5,6 +5,7 @@ import { EvalBar } from "@/components/EvalBar";
 import { ChessBoardPanel } from "@/components/ChessBoardPanel";
 import { EngineLinesPanel } from "@/components/EngineLinesPanel";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Tooltip } from "@/components/Tooltip";
 import { START_FEN } from "@/lib/moveTree";
 
 describe("EvalBar", () => {
@@ -128,5 +129,22 @@ describe("EngineLinesPanel branding & arrow legend", () => {
     expect(getByText(/Green = Best/i)).toBeTruthy();
     expect(getByText(/Yellow = 2nd Best/i)).toBeTruthy();
     expect(getByText(/Black = 3rd Best/i)).toBeTruthy();
+  });
+});
+
+describe("Tooltip", () => {
+  it("renders title and short usage context inside role=tooltip", () => {
+    const { getByRole, getByText } = render(
+      <Tooltip
+        title="Reset Board"
+        description="Clear all moves and start fresh from the opening position."
+      >
+        <button type="button">Reset</button>
+      </Tooltip>
+    );
+    const tip = getByRole("tooltip");
+    expect(tip.textContent).toContain("Reset Board");
+    expect(tip.textContent).toContain("Clear all moves and start fresh");
+    expect(getByText("Reset")).toBeTruthy();
   });
 });
