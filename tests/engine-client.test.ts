@@ -82,22 +82,22 @@ describe("EngineClient Search-ID Fencing & Presets (Review Focus #1)", () => {
 
   it("drops stale UCI info lines from superseded searchId when scrubbing moves rapidly", async () => {
     const sent: Array<{ type: string; cmd?: string }> = [];
-    let workerOnMessage: ((ev: { data: unknown }) => void) | null = null;
+    const holder: { onmessage: ((ev: { data: unknown }) => void) | null } = { onmessage: null };
 
     const fakeWorker: WorkerLike = {
       postMessage: (msg: unknown) => {
         const m = msg as { type: string; cmd?: string };
         sent.push(m);
         if (m.type === "init") {
-          queueMicrotask(() => workerOnMessage?.({ data: { type: "ready" } }));
+          queueMicrotask(() => holder.onmessage?.({ data: { type: "ready" } }));
         }
       },
       terminate: vi.fn(),
       set onmessage(fn: ((ev: { data: unknown }) => void) | null) {
-        workerOnMessage = fn;
+        holder.onmessage = fn;
       },
       get onmessage() {
-        return workerOnMessage;
+        return holder.onmessage;
       },
       onerror: null,
     };
@@ -118,16 +118,16 @@ describe("EngineClient Search-ID Fencing & Presets (Review Focus #1)", () => {
     });
 
     // Late info line from fen1 arrives BEFORE bestmove of fen1 -> must be dropped!
-    workerOnMessage?.({
+    holder.onmessage?.({
       data: {
         type: "uci",
         line: "info depth 12 seldepth 16 multipv 1 score cp 35 wdl 180 700 120 nodes 5000 nps 100000 pv c7c5",
       },
     });
     // Fen1 finishes with bestmove -> triggers fen2 go command
-    workerOnMessage?.({ data: { type: "uci", line: "bestmove c7c5" } });
+    holder.onmessage?.({ data: { type: "uci", line: "bestmove c7c5" } });
     // Now info line from fen2 arrives -> must be delivered!
-    workerOnMessage?.({
+    holder.onmessage?.({
       data: {
         type: "uci",
         line: "info depth 14 seldepth 18 multipv 1 score cp 22 wdl 150 720 130 nodes 8000 nps 120000 pv g1f3",

@@ -1,0 +1,875 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Chess } from "chess.js";
+import {
+  RotateCw,
+  FileText,
+  Sliders,
+  Grid2X2,
+  RotateCcw,
+  Sun,
+  Moon,
+  Sparkles,
+  Swords,
+  ListTree,
+} from "lucide-react";
+import {
+  addMove,
+  createTree,
+  deleteFromNode,
+  exportPgn,
+  getMainlineIds,
+  getPathToNode,
+  goToEnd,
+  goToNode,
+  goToStart,
+  importPgn,
+  parseUciMove,
+  promoteVariation,
+  START_FEN,
+  stepBack,
+  stepForward,
+  updateNodeAnnotation,
+  type MoveTree,
+} from "@/lib/moveTree";
+import {
+  EngineClient,
+  getHardwarePreset,
+  type EngineSnapshot,
+  type EngineVariant,
+  type HardwarePresetName,
+} from "@/lib/engineClient";
+import { clearNnueCache } from "@/lib/nnueCache";
+import { lookupOpening } from "@/lib/ecoBook";
+import { expectedPointsForSide, materialFromFen } from "@/lib/wdl";
+import {
+  classifyMove,
+  detectMaterialSacrifice,
+  summarizeReview,
+  type ReviewSummary,
+} from "@/lib/gameReview";
+import { playChessSound } from "@/lib/sounds";
+import { EvalBar } from "./EvalBar";
+import { ChessBoardPanel, type BoardArrow, type BoardTheme } from "./ChessBoardPanel";
+import { EngineLinesPanel } from "./EngineLinesPanel";
+import { MoveTreePanel } from "./MoveTreePanel";
+import { EvalGraph } from "./EvalGraph";
+import { GameReviewPanel } from "./GameReviewPanel";
+import { BoardEditorModal } from "./BoardEditorModal";
+import { ImportExportModal } from "./ImportExportModal";
+import { PlayEngineControls } from "./PlayEngineControls";
+import { SettingsDrawer } from "./SettingsDrawer";
+
+type RightTab = "analysis" | "review" | "play";
+
+export function AnalysisWorkspace() {
+  const [tree, setTree] = useState<MoveTree>(() => createTree(START_FEN));
+  const [flipped, setFlipped] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
+  const [boardTheme, setBoardTheme] = useState<BoardTheme>("green");
+  const [showWdl, setShowWdl] = useState(true);
+  const [showArrows, setShowArrows] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [activeTab, setActiveTab] = useState<RightTab>("analysis");
+
+  // Modals
+  const [showImport, setShowImport] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+
+  // Engine state
+  const maxCores = typeof navigator !== "undefined" ? Math.min(16, navigator.hardwareConcurrency || 4) : 4;
+  const [preset, setPreset] = useState<HardwarePresetName>("balanced");
+  const [threads, setThreads] = useState(() => getHardwarePreset("balanced", maxCores).threads);
+  const [hashMb, setHashMb] = useState(() => getHardwarePreset("balanced", maxCores).hashMb);
+  const [depthCap, setDepthCap] = useState<number | null>(() => getHardwarePreset("balanced", maxCores).depthCap);
+  const [multiPV, setMultiPV] = useState(3);
+  const [infiniteMode, setInfiniteMode] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  const [engineStatus, setEngineStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [progressPct, setProgressPct] = useState(0);
+  const [progressStage, setProgressStage] = useState("Initializing Stockfish 19 WASM...");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [variant, setVariant] = useState<EngineVariant>("simd");
+  const [crossOriginIsolated, setCrossOriginIsolated] = useState(true);
+  const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
+
+  // PV hover preview FEN
+  const [previewFen, setPreviewFen] = useState<string | null>(null);
+
+  // Game Review state
+  const [reviewRunning, setReviewRunning] = useState(false);
+  const [reviewProgress, setReviewProgress] = useState<{ done: number; total: number } | null>(null);
+  const [reviewDepth, setReviewDepth] = useState(14);
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
+  const reviewCancelRef = useRef(false);
+
+  // Retry Mistake drill state
+  const [retryModeNodeId, setRetryModeNodeId] = useState<string | null>(null);
+  const [retryFeedback, setRetryFeedback] = useState<string | null>(null);
+
+  // Play vs Engine state
+  const [playActive, setPlayActive] = useState(false);
+  const [playUserColor, setPlayUserColor] = useState<"w" | "b">("w");
+  const [playElo, setPlayElo] = useState<number | null>(2000);
+  const [engineThinking, setEngineThinking] = useState(false);
+
+  const clientRef = useRef<EngineClient | null>(null);
+
+  const currentNode = tree.nodes[tree.currentId] ?? tree.nodes[tree.rootId];
+  const displayFen = previewFen ?? currentNode.fen;
+  const currentTurn: "w" | "b" = currentNode.fen.split(" ")[1] === "b" ? "b" : "w";
+
+  // Find latest known ECO opening along current path
+  const currentOpening = useMemo(() => {
+    const path = getPathToNode(tree, tree.currentId);
+    for (let i = path.length - 1; i >= 0; i--) {
+      const found = lookupOpening(path[i].fen);
+      if (found) return found;
+    }
+    return null;
+  }, [tree]);
+
+  // Boot Stockfish 19 WASM engine
+  const bootEngine = useCallback(
+    async (customNnueFile?: File) => {
+      setCrossOriginIsolated(typeof window === "undefined" ? true : Boolean(window.crossOriginIsolated));
+      setEngineStatus("loading");
+      setErrorMessage(null);
+      setProgressPct(1);
+      setProgressStage("Preparing Stockfish 19 WASM...");
+
+      if (!clientRef.current) {
+        clientRef.current = new EngineClient({
+          onError: (msg) => {
+            setErrorMessage(msg);
+          },
+        });
+      }
+
+      try {
+        const chosen = await clientRef.current.init({
+          preset: { threads, hashMb, depthCap },
+          multiPV,
+          customNnueFile,
+          onProgress: (pct, stage) => {
+            setProgressPct(pct);
+            setProgressStage(stage);
+          },
+        });
+        setVariant(chosen);
+        setEngineStatus("ready");
+      } catch (err) {
+        setEngineStatus("error");
+        setErrorMessage(err instanceof Error ? err.message : String(err));
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  useEffect(() => {
+    bootEngine();
+    return () => {
+      clientRef.current?.dispose();
+    };
+  }, [bootEngine]);
+
+  // Trigger continuous live analysis whenever position or settings change
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!client || engineStatus !== "ready") return;
+    if (paused || reviewRunning || playActive) {
+      if (paused) client.stop();
+      return;
+    }
+
+    const fenToAnalyze = currentNode.fen;
+    const nodeId = currentNode.id;
+    const targetDepth = infiniteMode ? null : depthCap;
+
+    // Check game over (checkmate / stalemate) before launching search
+    try {
+      const c = new Chess(fenToAnalyze);
+      if (c.isGameOver()) {
+        client.stop();
+        setSnapshot(null);
+        return;
+      }
+    } catch {
+      return;
+    }
+
+    client.analyzePosition(
+      fenToAnalyze,
+      { depth: targetDepth, multiPV },
+      (snap) => {
+        setSnapshot(snap);
+        if (snap.lines[0]) {
+          setTree((prev) => {
+            const node = prev.nodes[nodeId];
+            if (!node || node.fen !== fenToAnalyze) return prev;
+            if (node.classification) return prev; // keep Game Review annotations intact
+            return updateNodeAnnotation(prev, nodeId, {
+              evalScore: snap.lines[0].score,
+              wdl: snap.lines[0].wdl,
+              bestMoveUci: snap.lines[0].pvUci[0],
+            });
+          });
+        }
+      }
+    );
+  }, [
+    currentNode.id,
+    currentNode.fen,
+    engineStatus,
+    paused,
+    reviewRunning,
+    playActive,
+    infiniteMode,
+    depthCap,
+    multiPV,
+  ]);
+
+  // Play vs Engine turn handler
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!playActive || !client || engineStatus !== "ready" || reviewRunning) return;
+    if (currentTurn === playUserColor) return;
+
+    let cancelled = false;
+    const c = new Chess(currentNode.fen);
+    if (c.isGameOver()) {
+      setPlayActive(false);
+      if (soundEnabled) playChessSound("end");
+      return;
+    }
+
+    setEngineThinking(true);
+    client
+      .getBestMove(currentNode.fen, { movetimeMs: 750, elo: playElo })
+      .then((uci) => {
+        if (cancelled || !uci || uci === "(none)") return;
+        setTree((prev) => {
+          const next = addMove(prev, uci);
+          if (soundEnabled && next.currentId !== prev.currentId) {
+            const nc = new Chess(next.nodes[next.currentId].fen);
+            if (nc.inCheck()) playChessSound("check");
+            else playChessSound("move");
+          }
+          return next;
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setEngineThinking(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [playActive, playUserColor, playElo, currentNode.fen, currentTurn, engineStatus, reviewRunning, soundEnabled]);
+
+  // Handle user board move (supports normal analysis + Retry Mistake drill)
+  const handleUserMove = useCallback(
+    (from: string, to: string, promotion?: string): boolean => {
+      setPreviewFen(null);
+      const uci = `${from}${to}${promotion ?? ""}`;
+
+      if (retryModeNodeId) {
+        const mistakeNode = tree.nodes[retryModeNodeId];
+        const parentNode = mistakeNode?.parentId ? tree.nodes[mistakeNode.parentId] : null;
+        if (parentNode && mistakeNode) {
+          if (uci === parentNode.bestMoveUci) {
+            setRetryFeedback(`Great find! ${uci} was Stockfish 19's top choice.`);
+            setTree((prev) => addMove(prev, uci));
+            const nextMistakes = reviewSummary?.mistakeNodeIds.filter((id) => id !== retryModeNodeId) ?? [];
+            if (nextMistakes.length > 0) {
+              setTimeout(() => {
+                const nextId = nextMistakes[0];
+                const nextNode = tree.nodes[nextId];
+                if (nextNode?.parentId) {
+                  setRetryModeNodeId(nextId);
+                  setRetryFeedback("Next mistake — find the best continuation!");
+                  setTree((prev) => goToNode(prev, nextNode.parentId!));
+                }
+              }, 1100);
+            } else {
+              setTimeout(() => {
+                setRetryModeNodeId(null);
+                setRetryFeedback(null);
+              }, 1200);
+            }
+            return true;
+          } else if (uci === mistakeNode.uci) {
+            setRetryFeedback("That was the original mistake played in the game — try another move!");
+            return false;
+          } else {
+            setRetryFeedback(
+              `Not the top move (Stockfish 19 preferred ${parentNode.bestMoveUci ?? "a stronger line"}). Try again!`
+            );
+            return false;
+          }
+        }
+      }
+
+      const next = addMove(tree, uci);
+      if (next.currentId === tree.currentId) return false;
+      setTree(next);
+      return true;
+    },
+    [tree, retryModeNodeId, reviewSummary]
+  );
+
+  // Full local Game Review pass
+  const handleStartReview = async () => {
+    const client = clientRef.current;
+    if (!client || engineStatus !== "ready") return;
+    const mainlineIds = getMainlineIds(tree);
+    if (mainlineIds.length < 2) return;
+
+    reviewCancelRef.current = false;
+    setReviewRunning(true);
+    setPlayActive(false);
+    setRetryModeNodeId(null);
+    setReviewProgress({ done: 0, total: mainlineIds.length });
+
+    let workingTree = tree;
+    const evalsById = new Map<string, EngineSnapshot>();
+
+    try {
+      for (let i = 0; i < mainlineIds.length; i++) {
+        if (reviewCancelRef.current) break;
+        const id = mainlineIds[i];
+        const node = workingTree.nodes[id];
+        const c = new Chess(node.fen);
+        if (!c.isGameOver()) {
+          const snap = await client.evaluateOnce(node.fen, reviewDepth, 2);
+          evalsById.set(id, snap);
+        }
+        setReviewProgress({ done: i + 1, total: mainlineIds.length });
+      }
+
+      if (!reviewCancelRef.current) {
+        let prevOpponentErred = false;
+        for (let i = 1; i < mainlineIds.length; i++) {
+          const prevId = mainlineIds[i - 1];
+          const curId = mainlineIds[i];
+          const prevNode = workingTree.nodes[prevId];
+          const curNode = workingTree.nodes[curId];
+          const mover: "w" | "b" = curNode.ply % 2 === 1 ? "w" : "b";
+
+          const beforeSnap = evalsById.get(prevId);
+          const afterSnap = evalsById.get(curId);
+          const bestLine = beforeSnap?.lines[0];
+          const secondLine = beforeSnap?.lines[1];
+          const afterLine = afterSnap?.lines[0];
+
+          const matBefore = materialFromFen(prevNode.fen);
+          const matAfter = materialFromFen(curNode.fen);
+
+          const beforeScore = bestLine?.score ?? { type: "cp" as const, value: 0 };
+          let afterScore = afterLine?.score;
+          if (!afterScore) {
+            const c = new Chess(curNode.fen);
+            if (c.isCheckmate()) {
+              afterScore = { type: "mate", value: mover === "w" ? 1 : -1 };
+            } else {
+              afterScore = { type: "cp", value: 0 };
+            }
+          }
+
+          const beforeWdlWhite = bestLine?.wdl
+            ? (prevNode.fen.split(" ")[1] === "w"
+                ? bestLine.wdl
+                : ([bestLine.wdl[2], bestLine.wdl[1], bestLine.wdl[0]] as [number, number, number]))
+            : undefined;
+          const afterWdlWhite = afterLine?.wdl
+            ? (curNode.fen.split(" ")[1] === "w"
+                ? afterLine.wdl
+                : ([afterLine.wdl[2], afterLine.wdl[1], afterLine.wdl[0]] as [number, number, number]))
+            : undefined;
+
+          const epBeforeBest = expectedPointsForSide(beforeScore, mover, beforeWdlWhite, matBefore);
+          const epAfterPlayed = expectedPointsForSide(afterScore, mover, afterWdlWhite, matAfter);
+          const epSecond = secondLine
+            ? expectedPointsForSide(secondLine.score, mover, undefined, matBefore)
+            : undefined;
+
+          const isBook = curNode.ply <= 20 && Boolean(lookupOpening(curNode.fen));
+          const isBestMove = bestLine?.pvUci[0] === curNode.uci;
+          const isSacrifice = !isBook && detectMaterialSacrifice(prevNode.fen, curNode.uci);
+          const allowedForcedMate =
+            afterScore.type === "mate" &&
+            ((mover === "w" && afterScore.value < 0) || (mover === "b" && afterScore.value > 0));
+
+          const classification = classifyMove({
+            isBook,
+            isBestMove,
+            epBeforeBest,
+            epAfterPlayed,
+            epBeforeSecondBest: epSecond,
+            isSacrifice,
+            opponentJustErred: prevOpponentErred,
+            allowedForcedMate,
+          });
+          const epLoss = Math.max(0, epBeforeBest - epAfterPlayed);
+
+          prevOpponentErred =
+            classification === "mistake" || classification === "blunder" || classification === "miss";
+
+          if (bestLine) {
+            workingTree = updateNodeAnnotation(workingTree, prevId, {
+              evalScore: beforeScore,
+              wdl: bestLine.wdl,
+              bestMoveUci: bestLine.pvUci[0],
+            });
+          }
+          workingTree = updateNodeAnnotation(workingTree, curId, {
+            evalScore: afterScore,
+            wdl: afterLine?.wdl,
+            bestMoveUci: afterLine?.pvUci[0],
+            classification,
+            epLoss,
+          });
+        }
+
+        const reviewedNodes = mainlineIds.map((id) => workingTree.nodes[id]);
+        setTree(workingTree);
+        setReviewSummary(summarizeReview(reviewedNodes));
+      }
+    } catch {
+      // cancelled
+    } finally {
+      setReviewRunning(false);
+    }
+  };
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setPreviewFen(null);
+        setTree((t) => stepBack(t));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setPreviewFen(null);
+        setTree((t) => stepForward(t));
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setPreviewFen(null);
+        setTree((t) => goToStart(t));
+      } else if (e.key === "End") {
+        e.preventDefault();
+        setPreviewFen(null);
+        setTree((t) => goToEnd(t));
+      } else if (e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFlipped((v) => !v);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setPaused((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Compute live engine arrows
+  const engineArrows: BoardArrow[] = useMemo(() => {
+    if (!showArrows || playActive || retryModeNodeId) return [];
+    const lines = snapshot?.fen === currentNode.fen ? snapshot.lines : [];
+    const colors = ["#22c55e", "#38bdf8", "#a855f7"];
+    return lines
+      .slice(0, 3)
+      .map((line, i) => {
+        const m = line.pvUci[0] ? parseUciMove(line.pvUci[0]) : null;
+        if (!m) return null;
+        return {
+          from: m.from,
+          to: m.to,
+          color: colors[i] ?? "#94a3b8",
+          opacity: i === 0 ? 0.85 : 0.45,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [showArrows, playActive, retryModeNodeId, snapshot, currentNode.fen]);
+
+  const activeEvalScore =
+    (snapshot?.fen === currentNode.fen ? snapshot.lines[0]?.score : null) ??
+    currentNode.evalScore ??
+    null;
+  const activeWdl =
+    (snapshot?.fen === currentNode.fen ? snapshot.lines[0]?.wdl : undefined) ?? currentNode.wdl;
+
+  const applyPreset = (p: HardwarePresetName) => {
+    setPreset(p);
+    const cfg = getHardwarePreset(p, maxCores);
+    setThreads(cfg.threads);
+    setHashMb(cfg.hashMb);
+    setDepthCap(cfg.depthCap);
+    setInfiniteMode(cfg.depthCap === null);
+    clientRef.current?.setOptions({ threads: cfg.threads, hashMb: cfg.hashMb });
+  };
+
+  return (
+    <div
+      className={`min-h-screen flex flex-col transition-colors ${
+        darkMode ? "bg-[#161512] text-neutral-100" : "bg-neutral-100 text-neutral-900"
+      }`}
+    >
+      {/* Top Navbar */}
+      <header className="border-b border-neutral-800 bg-neutral-950/90 text-neutral-100 px-4 py-2.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img src="/icon.svg" alt="SF19" className="w-7 h-7 rounded" />
+          <div className="truncate">
+            <h1 className="text-sm sm:text-base font-extrabold tracking-tight leading-tight">
+              Stockfish 19 Analysis Board
+            </h1>
+            <p className="text-[10px] text-neutral-400 hidden sm:block">
+              100% Local Multi-Threaded WASM · Unified Triple-Feature NNUE · Free Forever (GPL-3.0)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowImport(true)}
+            className="px-2.5 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-xs font-medium inline-flex items-center gap-1.5"
+          >
+            <FileText className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">PGN / FEN</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowEditor(true)}
+            className="px-2.5 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-xs font-medium inline-flex items-center gap-1.5"
+          >
+            <Grid2X2 className="w-3.5 h-3.5 text-sky-400" />
+            <span className="hidden sm:inline">Editor</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFlipped((f) => !f)}
+            title="Flip Board (F)"
+            className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700"
+          >
+            <RotateCw className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTree(createTree(START_FEN));
+              setReviewSummary(null);
+              setRetryModeNodeId(null);
+              setPlayActive(false);
+            }}
+            title="Reset to Starting Position"
+            className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDarkMode((d) => !d)}
+            title="Toggle Dark / Light Theme"
+            className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700"
+          >
+            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSettings(true)}
+            title="Engine & Board Settings"
+            className="px-2.5 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-600/40 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Settings</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main 3-Column Analysis Workspace */}
+      <main className="flex-1 max-w-[1360px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)_390px] gap-3 sm:gap-4 items-start">
+        {/* Left: Eval Bar + Board grouped together on mobile */}
+        <div className="contents lg:block lg:h-[min(78vh,680px)]">
+          <div className="hidden lg:block h-full">
+            <EvalBar
+              score={activeEvalScore}
+              wdl={activeWdl}
+              turn={currentTurn}
+              flipped={flipped}
+              showWdl={showWdl}
+            />
+          </div>
+        </div>
+
+        {/* Center: Board (with inline EvalBar on small screens) */}
+        <div className="flex items-stretch justify-center gap-2 w-full">
+          <div className="lg:hidden flex">
+            <EvalBar
+              score={activeEvalScore}
+              wdl={activeWdl}
+              turn={currentTurn}
+              flipped={flipped}
+              showWdl={false}
+            />
+          </div>
+          <ChessBoardPanel
+            fen={displayFen}
+            flipped={flipped}
+            theme={boardTheme}
+            lastMove={
+              !previewFen && currentNode.from && currentNode.to
+                ? { from: currentNode.from, to: currentNode.to }
+                : undefined
+            }
+            classification={!previewFen ? currentNode.classification : undefined}
+            engineArrows={previewFen ? [] : engineArrows}
+            onMove={handleUserMove}
+            interactive={!reviewRunning && (!playActive || currentTurn === playUserColor)}
+            soundEnabled={soundEnabled}
+          />
+        </div>
+
+        {/* Right: Tabbed Engine, Move Tree, Eval Graph, Game Review & Play */}
+        <div className="space-y-3 w-full">
+          {/* Panel Mode Tabs */}
+          <div className="grid grid-cols-3 bg-neutral-900 border border-neutral-800 rounded-lg p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setActiveTab("analysis")}
+              className={`py-1.5 rounded inline-flex items-center justify-center gap-1.5 transition ${
+                activeTab === "analysis"
+                  ? "bg-neutral-800 text-emerald-400 shadow"
+                  : "text-neutral-400 hover:text-neutral-200"
+              }`}
+            >
+              <ListTree className="w-3.5 h-3.5" /> Analysis
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("review")}
+              className={`py-1.5 rounded inline-flex items-center justify-center gap-1.5 transition ${
+                activeTab === "review"
+                  ? "bg-neutral-800 text-emerald-400 shadow"
+                  : "text-neutral-400 hover:text-neutral-200"
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Review
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("play")}
+              className={`py-1.5 rounded inline-flex items-center justify-center gap-1.5 transition ${
+                activeTab === "play"
+                  ? "bg-neutral-800 text-amber-400 shadow"
+                  : "text-neutral-400 hover:text-neutral-200"
+              }`}
+            >
+              <Swords className="w-3.5 h-3.5" /> Play
+            </button>
+          </div>
+
+          <EngineLinesPanel
+            status={engineStatus}
+            progressPct={progressPct}
+            progressStage={progressStage}
+            errorMessage={errorMessage}
+            crossOriginIsolated={crossOriginIsolated}
+            variant={variant}
+            snapshot={snapshot?.fen === currentNode.fen ? snapshot : null}
+            paused={paused}
+            infiniteMode={infiniteMode}
+            depthCap={depthCap}
+            onTogglePause={() => setPaused((p) => !p)}
+            onToggleInfinite={() => setInfiniteMode((m) => !m)}
+            onClickPvMove={(pvUci, idx) => {
+              setPreviewFen(null);
+              setTree((prev) => {
+                let next = prev;
+                for (let i = 0; i <= idx; i++) {
+                  next = addMove(next, pvUci[i]);
+                }
+                return next;
+              });
+            }}
+            onHoverPvMove={(pvUci, idx) => {
+              if (!pvUci || idx < 0) {
+                setPreviewFen(null);
+                return;
+              }
+              try {
+                const c = new Chess(currentNode.fen);
+                for (let i = 0; i <= idx; i++) {
+                  const p = parseUciMove(pvUci[i]);
+                  if (!p || !c.move(p)) break;
+                }
+                setPreviewFen(c.fen());
+              } catch {
+                setPreviewFen(null);
+              }
+            }}
+            onRetryInit={() => bootEngine()}
+            onUploadCustomNnue={(file) => bootEngine(file)}
+          />
+
+          {activeTab === "review" && (
+            <GameReviewPanel
+              engineReady={engineStatus === "ready"}
+              reviewRunning={reviewRunning}
+              reviewProgress={reviewProgress}
+              reviewDepth={reviewDepth}
+              summary={reviewSummary}
+              retryModeNodeId={retryModeNodeId}
+              retryFeedback={retryFeedback}
+              onChangeReviewDepth={setReviewDepth}
+              onStartReview={handleStartReview}
+              onCancelReview={() => {
+                reviewCancelRef.current = true;
+                clientRef.current?.stop();
+                setReviewRunning(false);
+              }}
+              onStartRetryMistake={(nodeId) => {
+                const node = tree.nodes[nodeId];
+                if (!node?.parentId) return;
+                setRetryModeNodeId(nodeId);
+                setRetryFeedback("Find the best move for this position!");
+                setTree((prev) => goToNode(prev, node.parentId!));
+              }}
+              onExitRetryMode={() => {
+                setRetryModeNodeId(null);
+                setRetryFeedback(null);
+              }}
+            />
+          )}
+
+          {activeTab === "play" && (
+            <PlayEngineControls
+              active={playActive}
+              userColor={playUserColor}
+              elo={playElo}
+              engineThinking={engineThinking}
+              engineReady={engineStatus === "ready"}
+              onChangeUserColor={setPlayUserColor}
+              onChangeElo={setPlayElo}
+              onToggleActive={() => setPlayActive((a) => !a)}
+            />
+          )}
+
+          <EvalGraph
+            tree={tree}
+            onSelectNode={(id) => {
+              setPreviewFen(null);
+              setTree((t) => goToNode(t, id));
+            }}
+          />
+
+          <MoveTreePanel
+            tree={tree}
+            opening={currentOpening}
+            onSelectNode={(id) => {
+              setPreviewFen(null);
+              setTree((t) => goToNode(t, id));
+            }}
+            onStepStart={() => {
+              setPreviewFen(null);
+              setTree((t) => goToStart(t));
+            }}
+            onStepBack={() => {
+              setPreviewFen(null);
+              setTree((t) => stepBack(t));
+            }}
+            onStepForward={() => {
+              setPreviewFen(null);
+              setTree((t) => stepForward(t));
+            }}
+            onStepEnd={() => {
+              setPreviewFen(null);
+              setTree((t) => goToEnd(t));
+            }}
+            onPromoteVariation={(id) => setTree((t) => promoteVariation(t, id))}
+            onDeleteFromNode={(id) => setTree((t) => deleteFromNode(t, id))}
+          />
+
+          <div className="text-[10px] text-neutral-500 flex justify-between px-1">
+            <span>Shortcuts: ←/→ step · Home/End · F flip · Space pause · Right-drag arrows</span>
+          </div>
+        </div>
+      </main>
+
+      {/* Modals & Drawer */}
+      {showImport && (
+        <ImportExportModal
+          currentFen={currentNode.fen}
+          currentPgn={exportPgn(tree)}
+          onImportPgn={(pgn) => {
+            setTree(importPgn(pgn));
+            setReviewSummary(null);
+            setRetryModeNodeId(null);
+          }}
+          onImportFen={(fen) => {
+            setTree(createTree(fen));
+            setReviewSummary(null);
+            setRetryModeNodeId(null);
+          }}
+          onClose={() => setShowImport(false)}
+        />
+      )}
+
+      {showEditor && (
+        <BoardEditorModal
+          initialFen={currentNode.fen}
+          onApplyFen={(fen) => {
+            setTree(createTree(fen));
+            setReviewSummary(null);
+            setRetryModeNodeId(null);
+          }}
+          onClose={() => setShowEditor(false)}
+        />
+      )}
+
+      {showSettings && (
+        <SettingsDrawer
+          preset={preset}
+          threads={threads}
+          maxCores={maxCores}
+          hashMb={hashMb}
+          multiPV={multiPV}
+          showWdl={showWdl}
+          showArrows={showArrows}
+          soundEnabled={soundEnabled}
+          boardTheme={boardTheme}
+          onSelectPreset={applyPreset}
+          onChangeThreads={(t) => {
+            setThreads(t);
+            clientRef.current?.setOptions({ threads: t });
+          }}
+          onChangeHashMb={(mb) => {
+            setHashMb(mb);
+            clientRef.current?.setOptions({ hashMb: mb });
+          }}
+          onChangeMultiPV={(n) => {
+            setMultiPV(n);
+            clientRef.current?.setOptions({ multiPV: n });
+          }}
+          onToggleWdl={() => setShowWdl((w) => !w)}
+          onToggleArrows={() => setShowArrows((a) => !a)}
+          onToggleSound={() => setSoundEnabled((s) => !s)}
+          onChangeBoardTheme={setBoardTheme}
+          onClearNnueCache={async () => {
+            await clearNnueCache();
+            bootEngine();
+          }}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+    </div>
+  );
+}

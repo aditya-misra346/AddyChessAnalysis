@@ -1,0 +1,215 @@
+"use client";
+
+import React from "react";
+import {
+  ChevronFirst,
+  ChevronLeft,
+  ChevronRight,
+  ChevronLast,
+  ArrowUpCircle,
+  Trash2,
+  BookOpen,
+} from "lucide-react";
+import { getMainlineIds, type MoveNode, type MoveTree } from "@/lib/moveTree";
+import { CLASSIFICATION_META } from "./ChessBoardPanel";
+import type { OpeningInfo } from "@/lib/ecoBook";
+
+export interface MoveTreePanelProps {
+  tree: MoveTree;
+  opening: OpeningInfo | null;
+  onSelectNode: (id: string) => void;
+  onStepStart: () => void;
+  onStepBack: () => void;
+  onStepForward: () => void;
+  onStepEnd: () => void;
+  onPromoteVariation: (id: string) => void;
+  onDeleteFromNode: (id: string) => void;
+}
+
+export function MoveTreePanel({
+  tree,
+  opening,
+  onSelectNode,
+  onStepStart,
+  onStepBack,
+  onStepForward,
+  onStepEnd,
+  onPromoteVariation,
+  onDeleteFromNode,
+}: MoveTreePanelProps) {
+  const mainlineIds = getMainlineIds(tree).slice(1); // skip root
+  const currentNode = tree.nodes[tree.currentId];
+  const currentParent = currentNode?.parentId ? tree.nodes[currentNode.parentId] : null;
+  const canPromote = Boolean(
+    currentParent && currentParent.children.indexOf(tree.currentId) > 0
+  );
+
+  // Pair mainline plies into full-move rows
+  const rows: Array<{ moveNum: number; white?: MoveNode; black?: MoveNode; variations: MoveNode[] }> = [];
+  for (let i = 0; i < mainlineIds.length; i++) {
+    const node = tree.nodes[mainlineIds[i]];
+    if (!node) continue;
+    const parent = node.parentId ? tree.nodes[node.parentId] : null;
+    const siblings = parent ? parent.children.slice(1).map((id) => tree.nodes[id]).filter(Boolean) : [];
+    const moveNum = Math.ceil(node.ply / 2);
+    if (node.ply % 2 === 1) {
+      rows.push({ moveNum, white: node, variations: siblings });
+    } else {
+      const last = rows[rows.length - 1];
+      if (last && !last.black && last.moveNum === moveNum) {
+        last.black = node;
+        last.variations.push(...siblings);
+      } else {
+        rows.push({ moveNum, black: node, variations: siblings });
+      }
+    }
+  }
+
+  const renderMoveBtn = (node: MoveNode) => {
+    const active = tree.currentId === node.id;
+    const badge = node.classification ? CLASSIFICATION_META[node.classification] : null;
+    return (
+      <button
+        key={node.id}
+        type="button"
+        onClick={() => onSelectNode(node.id)}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-mono transition ${
+          active
+            ? "bg-emerald-600 text-white font-bold"
+            : "text-neutral-200 hover:bg-neutral-800"
+        }`}
+      >
+        <span>{node.san}</span>
+        {badge && (
+          <span
+            className="text-[9px] px-1 rounded font-bold text-white leading-tight"
+            style={{ backgroundColor: badge.bg }}
+          >
+            {badge.symbol}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const renderVariationLine = (startNode: MoveNode): React.ReactNode => {
+    const line: MoveNode[] = [];
+    let cur: MoveNode | undefined = startNode;
+    while (cur && line.length < 16) {
+      line.push(cur);
+      cur = cur.children[0] ? tree.nodes[cur.children[0]] : undefined;
+    }
+    return (
+      <div
+        key={`var-${startNode.id}`}
+        className="col-span-3 pl-4 py-0.5 text-[11px] text-neutral-400 flex flex-wrap items-center gap-1 border-l-2 border-neutral-700 ml-2"
+      >
+        <span className="text-neutral-500">(</span>
+        {line.map((n, idx) => (
+          <React.Fragment key={n.id}>
+            {(n.ply % 2 === 1 || idx === 0) && (
+              <span className="text-neutral-500 font-mono">
+                {Math.ceil(n.ply / 2)}
+                {n.ply % 2 === 1 ? "." : "..."}
+              </span>
+            )}
+            {renderMoveBtn(n)}
+          </React.Fragment>
+        ))}
+        <span className="text-neutral-500">)</span>
+      </div>
+    );
+  };
+
+  return (
+    <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg flex flex-col overflow-hidden">
+      {/* Opening Banner */}
+      <div className="px-3 py-1.5 bg-neutral-950/60 border-b border-neutral-800 flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-1.5 min-w-0 text-neutral-300 truncate">
+          <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="truncate">
+            {opening ? `${opening.eco} · ${opening.name}` : "Starting Position"}
+          </span>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {canPromote && (
+            <button
+              type="button"
+              onClick={() => onPromoteVariation(tree.currentId)}
+              title="Promote variation to mainline"
+              className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-emerald-400"
+            >
+              <ArrowUpCircle className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {tree.currentId !== tree.rootId && (
+            <button
+              type="button"
+              onClick={() => onDeleteFromNode(tree.currentId)}
+              title="Delete from this move"
+              className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-red-400"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Move List */}
+      <div className="p-2 max-h-[220px] overflow-y-auto space-y-0.5">
+        {rows.length === 0 ? (
+          <div className="text-xs text-neutral-500 text-center py-6">
+            Play moves on the board or paste a PGN to analyze.
+          </div>
+        ) : (
+          rows.map((row) => (
+            <React.Fragment key={`row-${row.moveNum}-${row.white?.id ?? row.black?.id}`}>
+              <div className="grid grid-cols-[36px_1fr_1fr] items-center gap-1 px-1 py-0.5 rounded hover:bg-neutral-800/30">
+                <span className="text-[11px] font-mono text-neutral-500">{row.moveNum}.</span>
+                <div>{row.white ? renderMoveBtn(row.white) : <span className="text-neutral-600 text-xs">...</span>}</div>
+                <div>{row.black ? renderMoveBtn(row.black) : null}</div>
+              </div>
+              {row.variations.map((v) => renderVariationLine(v))}
+            </React.Fragment>
+          ))
+        )}
+      </div>
+
+      {/* Navigation Footer */}
+      <div className="grid grid-cols-4 border-t border-neutral-800 bg-neutral-950/60">
+        <button
+          type="button"
+          onClick={onStepStart}
+          title="First move (Home)"
+          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+        >
+          <ChevronFirst className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onStepBack}
+          title="Previous move (←)"
+          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onStepForward}
+          title="Next move (→)"
+          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onStepEnd}
+          title="Last move (End)"
+          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+        >
+          <ChevronLast className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
