@@ -86,7 +86,7 @@ export function PlayEngineControls({
         <div className="flex items-center gap-2">
           <input
             type="range"
-            min={1320}
+            min={2000}
             max={3190}
             step={50}
             value={elo ?? 3190}

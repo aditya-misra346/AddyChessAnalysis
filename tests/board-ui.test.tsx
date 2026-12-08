@@ -6,6 +6,7 @@ import { ChessBoardPanel } from "@/components/ChessBoardPanel";
 import { EngineLinesPanel } from "@/components/EngineLinesPanel";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Tooltip } from "@/components/Tooltip";
+import { PlayEngineControls } from "@/components/PlayEngineControls";
 import { buildArrowsFromSnapshot, isSnapshotReadyForArrows, INFINITE_LOCK_DEPTH } from "@/lib/engineArrows";
 import type { EngineSnapshot } from "@/lib/engineClient";
 import { START_FEN } from "@/lib/moveTree";
@@ -238,5 +239,28 @@ describe("Stable finalized engine arrows", () => {
       ],
     });
     expect(isSnapshotReadyForArrows(allDeep, START_FEN, null, 3)).toBe(true);
+  });
+});
+
+describe("PlayEngineControls strength range", () => {
+  it("starts engine strength slider at 2000 Elo instead of 1320 Elo", () => {
+    const { container, getByText } = render(
+      <PlayEngineControls
+        active={false}
+        userColor="w"
+        elo={2000}
+        engineThinking={false}
+        engineReady={true}
+        gameOver={null}
+        onChangeUserColor={() => {}}
+        onChangeElo={() => {}}
+        onToggleActive={() => {}}
+      />
+    );
+    const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    expect(slider).toBeTruthy();
+    expect(slider.min).toBe("2000");
+    expect(slider.max).toBe("3190");
+    expect(getByText("2000 Elo")).toBeTruthy();
   });
 });

@@ -131,7 +131,7 @@ export class EngineClient {
   private throttleTimer: ReturnType<typeof setTimeout> | null = null;
   private currentMultiPV = 3;
   private currentLimitStrength = false;
-  private currentElo = 1500;
+  private currentElo = 2000;
   private pausedByVisibility = false;
   private lastContinuousRequest: {
     fen: string;
@@ -285,7 +285,7 @@ export class EngineClient {
       this.send(`setoption name UCI_LimitStrength value ${opts.limitStrength ? "true" : "false"}`);
     }
     if (opts.elo !== undefined) {
-      this.currentElo = Math.max(1320, Math.min(3190, opts.elo));
+      this.currentElo = Math.max(2000, Math.min(3190, opts.elo));
       this.send(`setoption name UCI_Elo value ${this.currentElo}`);
     }
   }
