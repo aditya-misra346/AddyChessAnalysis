@@ -1,0 +1,16 @@
+{
+  "name": "Stockfish 19 Analysis Board",
+  "short_name": "SF19 Board",
+  "description": "Free local Stockfish 19 multi-threaded WASM chess analysis board and game review.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#161512",
+  "theme_color": "#161512",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
