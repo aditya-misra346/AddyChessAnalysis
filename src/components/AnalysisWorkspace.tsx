@@ -574,9 +574,6 @@ export function AnalysisWorkspace() {
             <h1 className="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">
               AddyChessAnalysis
             </h1>
-            <p className="text-[10px] text-neutral-400 hidden md:block">
-              Stockfish 19 Multi-Threaded WASM · Unified Triple-Feature NNUE · Free Local Analysis
-            </p>
           </div>
         </div>
 

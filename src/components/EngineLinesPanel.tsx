@@ -162,16 +162,31 @@ export function EngineLinesPanel({
           {!paused && (!snapshot || snapshot.lines.length === 0) && (
             <div className="px-3 py-4 text-xs text-neutral-500">Calculating Stockfish 19 lines...</div>
           )}
-          {snapshot?.lines.map((line) => {
+          {snapshot?.lines.map((line, lineIdx) => {
             const scoreStr = formatEvalScore(line.score);
             const positive =
               line.score.type === "mate" ? line.score.value > 0 : line.score.value >= 0;
+            const arrowColors = ["#22c55e", "#38bdf8", "#a855f7"];
+            const dotColor = arrowColors[lineIdx];
             return (
               <div
                 key={line.multipv}
                 className="flex items-baseline gap-2 px-3 py-1.5 text-xs hover:bg-neutral-800/60 transition"
                 onMouseLeave={() => onHoverPvMove(null, -1)}
               >
+                {dotColor && (
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0 self-center"
+                    style={{ backgroundColor: dotColor }}
+                    title={
+                      lineIdx === 0
+                        ? "Green arrow: #1 Best move"
+                        : lineIdx === 1
+                          ? "Blue arrow: #2 Second best move"
+                          : "Purple arrow: #3 Third best move"
+                    }
+                  />
+                )}
                 <span
                   className={`shrink-0 w-12 text-center py-0.5 rounded font-mono font-bold text-[11px] ${
                     positive
@@ -208,6 +223,30 @@ export function EngineLinesPanel({
               </span>
             </div>
           )}
+
+          {/* Arrow Color Legend */}
+          <div
+            className="px-3 py-1.5 bg-neutral-950/60 border-t border-neutral-800/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-neutral-400"
+            data-testid="arrow-color-legend"
+          >
+            <span className="font-semibold text-neutral-300">Arrows:</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#22c55e]" />
+              Green = Best (#1)
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#38bdf8]" />
+              Blue = 2nd Best (#2)
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#a855f7]" />
+              Purple = 3rd Best (#3)
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#f59e0b]" />
+              Orange = Your arrow
+            </span>
+          </div>
         </div>
       )}
     </div>

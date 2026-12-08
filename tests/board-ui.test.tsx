@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/react";
 import { EvalBar } from "@/components/EvalBar";
 import { ChessBoardPanel } from "@/components/ChessBoardPanel";
+import { EngineLinesPanel } from "@/components/EngineLinesPanel";
 import { SiteFooter } from "@/components/SiteFooter";
 import { START_FEN } from "@/lib/moveTree";
 
@@ -66,5 +67,33 @@ describe("SiteFooter", () => {
   it("renders 'Made by Aditya Misra' branding cleanly", () => {
     const { getByText } = render(<SiteFooter />);
     expect(getByText(/Made by Aditya Misra/i)).toBeTruthy();
+  });
+});
+
+describe("EngineLinesPanel arrow legend", () => {
+  it("explains green, blue, purple, and orange arrow colors", () => {
+    const { getByText } = render(
+      <EngineLinesPanel
+        status="ready"
+        progressPct={100}
+        progressStage="Ready"
+        errorMessage={null}
+        crossOriginIsolated={true}
+        variant="relaxed"
+        snapshot={null}
+        paused={false}
+        infiniteMode={false}
+        depthCap={24}
+        onTogglePause={() => {}}
+        onToggleInfinite={() => {}}
+        onClickPvMove={() => {}}
+        onHoverPvMove={() => {}}
+        onRetryInit={() => {}}
+        onUploadCustomNnue={() => {}}
+      />
+    );
+    expect(getByText(/Green = Best/i)).toBeTruthy();
+    expect(getByText(/Blue = 2nd Best/i)).toBeTruthy();
+    expect(getByText(/Purple = 3rd Best/i)).toBeTruthy();
   });
 });
