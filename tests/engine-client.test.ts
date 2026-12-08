@@ -141,4 +141,54 @@ describe("EngineClient Search-ID Fencing & Presets (Review Focus #1)", () => {
     expect(receivedFens).toContain("fen2:14");
     expect(sent.some((m) => m.cmd === "stop")).toBe(true);
   });
+
+  it("marks intermediate info snapshots isFinal=false and bestmove snapshot isFinal=true", async () => {
+    const holder: { onmessage: ((ev: { data: unknown }) => void) | null } = { onmessage: null };
+    const fakeWorker: WorkerLike = {
+      postMessage: (msg: unknown) => {
+        const m = msg as { type: string };
+        if (m.type === "init") {
+          queueMicrotask(() => holder.onmessage?.({ data: { type: "ready" } }));
+        }
+      },
+      terminate: vi.fn(),
+      set onmessage(fn: ((ev: { data: unknown }) => void) | null) {
+        holder.onmessage = fn;
+      },
+      get onmessage() {
+        return holder.onmessage;
+      },
+      onerror: null,
+    };
+
+    const client = new EngineClient({ workerFactory: () => fakeWorker });
+    await client.initWithBuffer(new Uint8Array([1, 2, 3]), "simd");
+
+    const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const updates: Array<{ depth: number; isFinal: boolean }> = [];
+    client.analyzePosition(fen, { depth: 24, multiPV: 3 }, (snap) => {
+      updates.push({ depth: snap.depth, isFinal: snap.isFinal });
+    });
+
+    holder.onmessage?.({
+      data: {
+        type: "uci",
+        line: "info depth 15 seldepth 20 multipv 1 score cp 28 nodes 50000 nps 1000000 pv e2e4",
+      },
+    });
+    await new Promise((r) => setTimeout(r, 60));
+
+    holder.onmessage?.({
+      data: {
+        type: "uci",
+        line: "info depth 24 seldepth 32 multipv 1 score cp 32 nodes 500000 nps 1000000 pv e2e4",
+      },
+    });
+    holder.onmessage?.({
+      data: { type: "uci", line: "bestmove e2e4 ponder e7e5" },
+    });
+
+    expect(updates[0]).toEqual({ depth: 15, isFinal: false });
+    expect(updates[updates.length - 1]).toEqual({ depth: 24, isFinal: true });
+  });
 });

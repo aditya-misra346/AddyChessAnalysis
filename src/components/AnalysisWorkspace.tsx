@@ -51,6 +51,7 @@ import {
 } from "@/lib/gameReview";
 import { playChessSound } from "@/lib/sounds";
 import { getGameOverInfo, type GameOverInfo } from "@/lib/gameStatus";
+import { buildArrowsFromSnapshot, isSnapshotReadyForArrows } from "@/lib/engineArrows";
 import { EvalBar } from "./EvalBar";
 import { ChessBoardPanel, type BoardArrow, type BoardTheme } from "./ChessBoardPanel";
 import { EngineLinesPanel } from "./EngineLinesPanel";
@@ -96,6 +97,11 @@ export function AnalysisWorkspace() {
   const [variant, setVariant] = useState<EngineVariant>("simd");
   const [crossOriginIsolated, setCrossOriginIsolated] = useState(true);
   const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
+  const [lockedArrows, setLockedArrows] = useState<{
+    fen: string;
+    multiPV: number;
+    arrows: BoardArrow[];
+  } | null>(null);
 
   // PV hover preview FEN
   const [previewFen, setPreviewFen] = useState<string | null>(null);
@@ -198,23 +204,40 @@ export function AnalysisWorkspace() {
     const nodeId = currentNode.id;
     const targetDepth = infiniteMode ? null : depthCap;
 
+    let legalMoveCount = 3;
     // Check game over (checkmate / stalemate) before launching search
     try {
       const c = new Chess(fenToAnalyze);
       if (c.isGameOver()) {
         client.stop();
         setSnapshot(null);
+        setLockedArrows(null);
         return;
       }
+      legalMoveCount = c.moves().length;
     } catch {
       return;
     }
+
+    const expectedLines = Math.max(1, Math.min(3, multiPV, legalMoveCount));
 
     client.analyzePosition(
       fenToAnalyze,
       { depth: targetDepth, multiPV },
       (snap) => {
         setSnapshot(snap);
+        if (isSnapshotReadyForArrows(snap, fenToAnalyze, targetDepth, expectedLines)) {
+          setLockedArrows((prev) => {
+            if (prev && prev.fen === fenToAnalyze && prev.multiPV === multiPV) {
+              return prev;
+            }
+            return {
+              fen: fenToAnalyze,
+              multiPV,
+              arrows: buildArrowsFromSnapshot(snap),
+            };
+          });
+        }
         if (snap.lines[0]) {
           setTree((prev) => {
             const node = prev.nodes[nodeId];
@@ -511,33 +534,30 @@ export function AnalysisWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Compute live engine arrows (Green = #1 Best, Yellow = #2 Second Best, Black = #3 Third Best)
-  const engineArrows: BoardArrow[] = useMemo(() => {
-    if (!showArrows || playActive || retryModeNodeId) return [];
-    const lines = snapshot?.fen === currentNode.fen ? snapshot.lines : [];
-    const colors = ["#22c55e", "#eab308", "#111827"];
-    const opacities = [0.85, 0.8, 0.72];
-    return lines
-      .slice(0, 3)
-      .map((line, i) => {
-        const m = line.pvUci[0] ? parseUciMove(line.pvUci[0]) : null;
-        if (!m) return null;
-        return {
-          from: m.from,
-          to: m.to,
-          color: colors[i] ?? "#111827",
-          opacity: opacities[i] ?? 0.72,
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-  }, [showArrows, playActive, retryModeNodeId, snapshot, currentNode.fen]);
-
   const currentGameOver = useMemo(() => {
     if (playGameOver && playGameOver.nodeId === currentNode.id) {
       return playGameOver.info;
     }
     return getGameOverInfo(currentNode.fen);
   }, [playGameOver, currentNode.id, currentNode.fen]);
+
+  // Only display finalized engine arrows (Green = #1 Best, Yellow = #2 Second Best, Black = #3 Third Best)
+  // so arrows never flicker or switch while AddyIntelligence is still calculating.
+  const engineArrows: BoardArrow[] = useMemo(() => {
+    if (!showArrows || playActive || retryModeNodeId) return [];
+    if (!lockedArrows || lockedArrows.fen !== currentNode.fen || lockedArrows.multiPV !== multiPV) {
+      return [];
+    }
+    return lockedArrows.arrows;
+  }, [showArrows, playActive, retryModeNodeId, lockedArrows, currentNode.fen, multiPV]);
+
+  const isAnalyzingArrows =
+    engineStatus === "ready" &&
+    !paused &&
+    !reviewRunning &&
+    !playActive &&
+    !currentGameOver &&
+    (!lockedArrows || lockedArrows.fen !== currentNode.fen || lockedArrows.multiPV !== multiPV);
 
   const activeEvalScore =
     (currentGameOver?.reason === "checkmate" && currentGameOver.winner
@@ -879,6 +899,7 @@ export function AnalysisWorkspace() {
             crossOriginIsolated={crossOriginIsolated}
             variant={variant}
             snapshot={snapshot?.fen === currentNode.fen ? snapshot : null}
+            isAnalyzing={isAnalyzingArrows}
             paused={paused}
             infiniteMode={infiniteMode}
             depthCap={depthCap}

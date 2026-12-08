@@ -38,6 +38,7 @@ export interface EngineSnapshot {
   hashfull: number;
   lines: EngineLine[];
   bestMove?: string;
+  isFinal: boolean;
 }
 
 export interface EngineOptions {
@@ -558,6 +559,7 @@ export class EngineClient {
       hashfull: s.hashfull,
       lines,
       bestMove,
+      isFinal: bestMove !== undefined,
     };
   }
 

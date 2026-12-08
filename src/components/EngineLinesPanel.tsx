@@ -14,6 +14,7 @@ export interface EngineLinesPanelProps {
   crossOriginIsolated: boolean;
   variant: EngineVariant;
   snapshot: EngineSnapshot | null;
+  isAnalyzing?: boolean;
   paused: boolean;
   infiniteMode: boolean;
   depthCap: number | null;
@@ -33,6 +34,7 @@ export function EngineLinesPanel({
   crossOriginIsolated,
   variant,
   snapshot,
+  isAnalyzing = false,
   paused,
   infiniteMode,
   depthCap,
@@ -49,8 +51,17 @@ export function EngineLinesPanel({
       <div className="flex items-center justify-between px-3 py-2 bg-neutral-950/70 border-b border-neutral-800 rounded-t-lg gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Cpu className="w-4 h-4 text-emerald-400 shrink-0" />
-          <div className="truncate">
+          <div className="truncate flex items-center gap-2">
             <span className="text-sm font-extrabold text-neutral-100">AddyIntelligence</span>
+            {isAnalyzing && (
+              <span
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300"
+                data-testid="analyzing-indicator"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Analyzing...
+              </span>
+            )}
           </div>
         </div>
 

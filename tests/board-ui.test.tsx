@@ -6,6 +6,8 @@ import { ChessBoardPanel } from "@/components/ChessBoardPanel";
 import { EngineLinesPanel } from "@/components/EngineLinesPanel";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Tooltip } from "@/components/Tooltip";
+import { buildArrowsFromSnapshot, isSnapshotReadyForArrows, INFINITE_LOCK_DEPTH } from "@/lib/engineArrows";
+import type { EngineSnapshot } from "@/lib/engineClient";
 import { START_FEN } from "@/lib/moveTree";
 
 describe("EvalBar", () => {
@@ -99,6 +101,7 @@ describe("EngineLinesPanel branding & arrow legend", () => {
           nodes: 11528000,
           nps: 3480000,
           hashfull: 418,
+          isFinal: true,
           lines: [
             {
               multipv: 1,
@@ -146,5 +149,66 @@ describe("Tooltip", () => {
     expect(tip.textContent).toContain("Reset Board");
     expect(tip.textContent).toContain("Clear all moves and start fresh");
     expect(getByText("Reset")).toBeTruthy();
+  });
+});
+
+describe("Stable finalized engine arrows", () => {
+  const makeSnap = (overrides: Partial<EngineSnapshot>): EngineSnapshot => ({
+    fen: START_FEN,
+    depth: 12,
+    seldepth: 16,
+    nodes: 50000,
+    nps: 1000000,
+    hashfull: 10,
+    isFinal: false,
+    lines: [
+      { multipv: 1, depth: 12, seldepth: 16, score: { type: "cp", value: 30 }, pvUci: ["e2e4"], pvSan: ["e4"] },
+      { multipv: 2, depth: 12, seldepth: 16, score: { type: "cp", value: 25 }, pvUci: ["d2d4"], pvSan: ["d4"] },
+      { multipv: 3, depth: 12, seldepth: 16, score: { type: "cp", value: 18 }, pvUci: ["g1f3"], pvSan: ["Nf3"] },
+    ],
+    ...overrides,
+  });
+
+  it("holds arrows hidden during intermediate depths and shows all 3 only once finalized", () => {
+    const intermediate = makeSnap({ depth: 20, isFinal: false });
+    expect(isSnapshotReadyForArrows(intermediate, START_FEN, 24, 3)).toBe(false);
+
+    const finalized = makeSnap({ depth: 24, isFinal: true, bestMove: "e2e4" });
+    expect(isSnapshotReadyForArrows(finalized, START_FEN, 24, 3)).toBe(true);
+
+    const arrows = buildArrowsFromSnapshot(finalized);
+    expect(arrows).toHaveLength(3);
+    expect(arrows.map((a) => `${a.from}${a.to}:${a.color}`)).toEqual([
+      "e2e4:#22c55e",
+      "d2d4:#eab308",
+      "g1f3:#111827",
+    ]);
+  });
+
+  it("in infinite mode waits until all expected lines reach INFINITE_LOCK_DEPTH", () => {
+    const shallow = makeSnap({ depth: INFINITE_LOCK_DEPTH - 1, isFinal: false });
+    expect(isSnapshotReadyForArrows(shallow, START_FEN, null, 3)).toBe(false);
+
+    const partialDeep = makeSnap({
+      depth: INFINITE_LOCK_DEPTH,
+      isFinal: false,
+      lines: [
+        { multipv: 1, depth: INFINITE_LOCK_DEPTH, seldepth: 30, score: { type: "cp", value: 30 }, pvUci: ["e2e4"], pvSan: ["e4"] },
+        { multipv: 2, depth: INFINITE_LOCK_DEPTH - 1, seldepth: 29, score: { type: "cp", value: 25 }, pvUci: ["d2d4"], pvSan: ["d4"] },
+        { multipv: 3, depth: INFINITE_LOCK_DEPTH - 1, seldepth: 28, score: { type: "cp", value: 18 }, pvUci: ["g1f3"], pvSan: ["Nf3"] },
+      ],
+    });
+    expect(isSnapshotReadyForArrows(partialDeep, START_FEN, null, 3)).toBe(false);
+
+    const allDeep = makeSnap({
+      depth: INFINITE_LOCK_DEPTH,
+      isFinal: false,
+      lines: [
+        { multipv: 1, depth: INFINITE_LOCK_DEPTH, seldepth: 30, score: { type: "cp", value: 30 }, pvUci: ["e2e4"], pvSan: ["e4"] },
+        { multipv: 2, depth: INFINITE_LOCK_DEPTH, seldepth: 29, score: { type: "cp", value: 25 }, pvUci: ["d2d4"], pvSan: ["d4"] },
+        { multipv: 3, depth: INFINITE_LOCK_DEPTH, seldepth: 28, score: { type: "cp", value: 18 }, pvUci: ["g1f3"], pvSan: ["Nf3"] },
+      ],
+    });
+    expect(isSnapshotReadyForArrows(allDeep, START_FEN, null, 3)).toBe(true);
   });
 });
