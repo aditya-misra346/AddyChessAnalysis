@@ -11,7 +11,6 @@ export interface SettingsDrawerProps {
   maxCores: number;
   hashMb: number;
   multiPV: number;
-  showWdl: boolean;
   showArrows: boolean;
   soundEnabled: boolean;
   boardTheme: BoardTheme;
@@ -19,7 +18,6 @@ export interface SettingsDrawerProps {
   onChangeThreads: (t: number) => void;
   onChangeHashMb: (mb: number) => void;
   onChangeMultiPV: (n: number) => void;
-  onToggleWdl: () => void;
   onToggleArrows: () => void;
   onToggleSound: () => void;
   onChangeBoardTheme: (t: BoardTheme) => void;
@@ -33,7 +31,6 @@ export function SettingsDrawer({
   maxCores,
   hashMb,
   multiPV,
-  showWdl,
   showArrows,
   soundEnabled,
   boardTheme,
@@ -41,7 +38,6 @@ export function SettingsDrawer({
   onChangeThreads,
   onChangeHashMb,
   onChangeMultiPV,
-  onToggleWdl,
   onToggleArrows,
   onToggleSound,
   onChangeBoardTheme,
@@ -161,10 +157,6 @@ export function SettingsDrawer({
 
         {/* Toggles */}
         <div className="space-y-2 border-t border-neutral-800 pt-3">
-          <label className="flex items-center justify-between cursor-pointer text-neutral-200">
-            <span>Show WDL Win/Draw/Loss %</span>
-            <input type="checkbox" checked={showWdl} onChange={onToggleWdl} />
-          </label>
           <label className="flex items-center justify-between cursor-pointer text-neutral-200">
             <span>Show Engine Best-Move Arrows</span>
             <input type="checkbox" checked={showArrows} onChange={onToggleArrows} />

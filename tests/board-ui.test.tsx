@@ -12,35 +12,34 @@ import type { EngineSnapshot } from "@/lib/engineClient";
 import { START_FEN } from "@/lib/moveTree";
 
 describe("EvalBar", () => {
-  it("renders positive cp, mate scores, and optional WDL percentages", () => {
-    const { getByText, rerender } = render(
+  it("renders positive/negative cp and mate scores without WDL percentages below the bar", () => {
+    const { getByText, queryByText, rerender } = render(
       <EvalBar
         score={{ type: "cp", value: 150 }}
         wdl={[480, 420, 100]}
         turn="w"
         flipped={false}
-        showWdl={true}
       />
     );
     expect(getByText("+1.50")).toBeTruthy();
-    expect(getByText(/48%/)).toBeTruthy();
+    expect(queryByText(/48%/)).toBeNull();
+    expect(queryByText(/42%/)).toBeNull();
+    expect(queryByText(/10%/)).toBeNull();
 
     rerender(
       <EvalBar
-        score={{ type: "cp", value: 1245 }}
+        score={{ type: "cp", value: -1245 }}
         turn="w"
         flipped={false}
-        showWdl={false}
       />
     );
-    expect(getByText("+12")).toBeTruthy();
+    expect(getByText("-12")).toBeTruthy();
 
     rerender(
       <EvalBar
         score={{ type: "mate", value: 3 }}
         turn="w"
         flipped={true}
-        showWdl={false}
       />
     );
     expect(getByText("M3")).toBeTruthy();

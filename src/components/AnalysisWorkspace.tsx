@@ -70,7 +70,6 @@ export function AnalysisWorkspace() {
   const [tree, setTree] = useState<MoveTree>(() => createTree(START_FEN));
   const [flipped, setFlipped] = useState(false);
   const [boardTheme, setBoardTheme] = useState<BoardTheme>("green");
-  const [showWdl, setShowWdl] = useState(true);
   const [showArrows, setShowArrows] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [activeTab, setActiveTab] = useState<RightTab>("analysis");
@@ -690,11 +689,10 @@ export function AnalysisWorkspace() {
             wdl={activeWdl}
             turn={currentTurn}
             flipped={flipped}
-            showWdl={showWdl}
           />
         </div>
 
-        {/* Center: Board (paired with compact EvalBar + WDL strip on phones/tablets) */}
+        {/* Center: Board (paired with compact EvalBar on phones/tablets) */}
         <div className="flex flex-col items-center w-full gap-1.5">
           <div className="flex items-stretch justify-center gap-1.5 sm:gap-2 w-full">
             <div className="lg:hidden flex">
@@ -703,7 +701,6 @@ export function AnalysisWorkspace() {
                 wdl={activeWdl}
                 turn={currentTurn}
                 flipped={flipped}
-                showWdl={false}
               />
             </div>
             <div className="relative flex-1 max-w-[min(calc(100vw-4.25rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)]">
@@ -799,36 +796,6 @@ export function AnalysisWorkspace() {
               )}
             </div>
           </div>
-
-          {showWdl && activeWdl && (
-            <div className="lg:hidden w-full max-w-[min(calc(100vw-1rem),70dvh,680px)] flex items-center justify-between text-xs font-mono font-bold text-neutral-300 px-1">
-              <span>
-                W{" "}
-                {Math.round(
-                  ((currentTurn === "w" ? activeWdl[0] : activeWdl[2]) /
-                    Math.max(1, activeWdl[0] + activeWdl[1] + activeWdl[2])) *
-                    100
-                )}
-                %
-              </span>
-              <span>
-                D{" "}
-                {Math.round(
-                  (activeWdl[1] / Math.max(1, activeWdl[0] + activeWdl[1] + activeWdl[2])) * 100
-                )}
-                %
-              </span>
-              <span>
-                B{" "}
-                {Math.round(
-                  ((currentTurn === "w" ? activeWdl[2] : activeWdl[0]) /
-                    Math.max(1, activeWdl[0] + activeWdl[1] + activeWdl[2])) *
-                    100
-                )}
-                %
-              </span>
-            </div>
-          )}
         </div>
 
         {/* Right: Tabbed Engine, Move Tree, Eval Graph, Game Review & Play */}
@@ -1071,7 +1038,6 @@ export function AnalysisWorkspace() {
           maxCores={maxCores}
           hashMb={hashMb}
           multiPV={multiPV}
-          showWdl={showWdl}
           showArrows={showArrows}
           soundEnabled={soundEnabled}
           boardTheme={boardTheme}
@@ -1088,7 +1054,6 @@ export function AnalysisWorkspace() {
             setMultiPV(n);
             clientRef.current?.setOptions({ multiPV: n });
           }}
-          onToggleWdl={() => setShowWdl((w) => !w)}
           onToggleArrows={() => setShowArrows((a) => !a)}
           onToggleSound={() => setSoundEnabled((s) => !s)}
           onChangeBoardTheme={setBoardTheme}

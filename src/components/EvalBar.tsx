@@ -8,7 +8,6 @@ export interface EvalBarProps {
   wdl?: [number, number, number];
   turn: "w" | "b";
   flipped: boolean;
-  showWdl: boolean;
 }
 
 function formatCompactBarLabel(score: EvalScore | null): string {
@@ -22,22 +21,11 @@ function formatCompactBarLabel(score: EvalScore | null): string {
   return formatEvalScore(score);
 }
 
-export function EvalBar({ score, wdl, turn, flipped, showWdl }: EvalBarProps) {
+export function EvalBar({ score, wdl, turn, flipped }: EvalBarProps) {
   const whitePct = evalBarPercentWhite(score, wdl, turn);
   const label = formatCompactBarLabel(score);
   const fullLabel = formatEvalScore(score);
   const whiteAhead = whitePct >= 50;
-
-  // Convert side-to-move WDL permille to White's [win%, draw%, loss%]
-  let wdlPct: { w: number; d: number; l: number } | null = null;
-  if (wdl && wdl.length === 3) {
-    const [a, d, b] = wdl;
-    const sum = Math.max(1, a + d + b);
-    const whiteWin = Math.round(((turn === "w" ? a : b) / sum) * 100);
-    const draw = Math.round((d / sum) * 100);
-    const blackWin = Math.max(0, 100 - whiteWin - draw);
-    wdlPct = { w: whiteWin, d: draw, l: blackWin };
-  }
 
   // Bottom portion of the vertical bar represents White when !flipped, Black when flipped
   const bottomPct = flipped ? 100 - whitePct : whitePct;
@@ -49,11 +37,7 @@ export function EvalBar({ score, wdl, turn, flipped, showWdl }: EvalBarProps) {
       <div
         className="relative w-11 sm:w-12 flex-1 min-h-0 rounded-md overflow-hidden border border-neutral-700/80 shadow-inner"
         style={{ backgroundColor: bottomIsWhite ? "#2b2926" : "#f1f0ea" }}
-        title={
-          wdlPct
-            ? `Eval ${fullLabel} | White ${wdlPct.w}% / Draw ${wdlPct.d}% / Black ${wdlPct.l}%`
-            : `Eval ${fullLabel}`
-        }
+        title={`Eval ${fullLabel}`}
       >
         <div
           className="absolute inset-x-0 bottom-0 transition-[height] duration-300 ease-out"
@@ -77,14 +61,6 @@ export function EvalBar({ score, wdl, turn, flipped, showWdl }: EvalBarProps) {
           {label}
         </span>
       </div>
-
-      {showWdl && wdlPct && (
-        <div className="mt-1.5 w-11 sm:w-12 text-[11px] leading-tight text-center text-neutral-300 font-mono font-bold tabular-nums">
-          <div className="text-neutral-100">{wdlPct.w}%</div>
-          <div>{wdlPct.d}%</div>
-          <div className="text-neutral-400">{wdlPct.l}%</div>
-        </div>
-      )}
     </div>
   );
 }
