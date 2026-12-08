@@ -166,7 +166,7 @@ export function EngineLinesPanel({
             const scoreStr = formatEvalScore(line.score);
             const positive =
               line.score.type === "mate" ? line.score.value > 0 : line.score.value >= 0;
-            const arrowColors = ["#22c55e", "#38bdf8", "#a855f7"];
+            const arrowColors = ["#22c55e", "#eab308", "#111827"];
             const dotColor = arrowColors[lineIdx];
             return (
               <div
@@ -176,14 +176,16 @@ export function EngineLinesPanel({
               >
                 {dotColor && (
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 self-center"
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 self-center ${
+                      lineIdx === 2 ? "ring-1 ring-neutral-400" : ""
+                    }`}
                     style={{ backgroundColor: dotColor }}
                     title={
                       lineIdx === 0
                         ? "Green arrow: #1 Best move"
                         : lineIdx === 1
-                          ? "Blue arrow: #2 Second best move"
-                          : "Purple arrow: #3 Third best move"
+                          ? "Yellow arrow: #2 Second best move"
+                          : "Black arrow: #3 Third best move"
                     }
                   />
                 )}
@@ -235,15 +237,15 @@ export function EngineLinesPanel({
               Green = Best (#1)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#38bdf8]" />
-              Blue = 2nd Best (#2)
+              <span className="w-2.5 h-2.5 rounded-full bg-[#eab308]" />
+              Yellow = 2nd Best (#2)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#a855f7]" />
-              Purple = 3rd Best (#3)
+              <span className="w-2.5 h-2.5 rounded-full bg-[#111827] ring-1 ring-neutral-400" />
+              Black = 3rd Best (#3)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#f97316]" />
               Orange = Your arrow
             </span>
           </div>

@@ -188,7 +188,7 @@ export function ChessBoardPanel({
       setUserArrows((prev) => {
         const exists = prev.some((a) => a.from === start && a.to === sq);
         if (exists) return prev.filter((a) => !(a.from === start && a.to === sq));
-        return [...prev, { from: start, to: sq, color: "#f59e0b", opacity: 0.85 }];
+        return [...prev, { from: start, to: sq, color: "#f97316", opacity: 0.85 }];
       });
     }
   };

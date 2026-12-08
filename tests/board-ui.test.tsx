@@ -72,7 +72,7 @@ describe("SiteFooter", () => {
 });
 
 describe("EngineLinesPanel arrow legend", () => {
-  it("explains green, blue, purple, and orange arrow colors", () => {
+  it("explains green, yellow, black, and orange arrow colors", () => {
     const { getByText } = render(
       <EngineLinesPanel
         status="ready"
@@ -94,7 +94,7 @@ describe("EngineLinesPanel arrow legend", () => {
       />
     );
     expect(getByText(/Green = Best/i)).toBeTruthy();
-    expect(getByText(/Blue = 2nd Best/i)).toBeTruthy();
-    expect(getByText(/Purple = 3rd Best/i)).toBeTruthy();
+    expect(getByText(/Yellow = 2nd Best/i)).toBeTruthy();
+    expect(getByText(/Black = 3rd Best/i)).toBeTruthy();
   });
 });

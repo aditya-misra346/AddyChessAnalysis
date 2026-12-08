@@ -513,11 +513,12 @@ export function AnalysisWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Compute live engine arrows
+  // Compute live engine arrows (Green = #1 Best, Yellow = #2 Second Best, Black = #3 Third Best)
   const engineArrows: BoardArrow[] = useMemo(() => {
     if (!showArrows || playActive || retryModeNodeId) return [];
     const lines = snapshot?.fen === currentNode.fen ? snapshot.lines : [];
-    const colors = ["#22c55e", "#38bdf8", "#a855f7"];
+    const colors = ["#22c55e", "#eab308", "#111827"];
+    const opacities = [0.85, 0.8, 0.72];
     return lines
       .slice(0, 3)
       .map((line, i) => {
@@ -526,8 +527,8 @@ export function AnalysisWorkspace() {
         return {
           from: m.from,
           to: m.to,
-          color: colors[i] ?? "#94a3b8",
-          opacity: i === 0 ? 0.85 : 0.45,
+          color: colors[i] ?? "#111827",
+          opacity: opacities[i] ?? 0.72,
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
