@@ -106,9 +106,9 @@ export function BoardEditorModal({ initialFen, onApplyFen, onClose }: BoardEdito
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-      <div className="bg-neutral-900 border border-neutral-700 rounded-xl max-w-2xl w-full p-4 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div className="bg-neutral-900 border border-neutral-700 rounded-xl max-w-2xl w-full p-4 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto text-sm font-semibold">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-neutral-100">Board Editor (Custom Position)</h2>
+          <h2 className="text-base font-extrabold text-neutral-100">Board Editor (Custom Position)</h2>
           <button type="button" onClick={onClose} className="text-neutral-400 hover:text-white">
             <X className="w-4 h-4" />
           </button>

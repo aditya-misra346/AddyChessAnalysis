@@ -51,7 +51,7 @@ export function GameReviewPanel({
   return (
     <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-100">
+        <div className="flex items-center gap-1.5 text-sm font-extrabold text-neutral-100">
           <Sparkles className="w-4 h-4 text-emerald-400" />
           Free Local Game Review
         </div>
@@ -59,7 +59,7 @@ export function GameReviewPanel({
           value={reviewDepth}
           onChange={(e) => onChangeReviewDepth(Number(e.target.value))}
           disabled={reviewRunning}
-          className="bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-[11px] text-neutral-200"
+          className="bg-neutral-800 border border-neutral-700 rounded px-2.5 py-1 text-xs font-bold text-neutral-100"
         >
           <option value={14}>Fast (d14)</option>
           <option value={18}>Standard (d18)</option>
@@ -99,7 +99,7 @@ export function GameReviewPanel({
           type="button"
           onClick={onStartReview}
           disabled={!engineReady}
-          className="w-full py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold transition"
+          className="w-full py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-extrabold transition"
         >
           Run Full Game Review (Stockfish 19)
         </button>
@@ -126,17 +126,17 @@ export function GameReviewPanel({
       {summary && (
         <div className="space-y-2.5 pt-1 border-t border-neutral-800">
           <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-md bg-neutral-100 text-neutral-900 p-2 text-center">
-              <div className="text-[10px] uppercase tracking-wider font-semibold text-neutral-600">
+            <div className="rounded-md bg-neutral-100 text-neutral-900 p-2.5 text-center">
+              <div className="text-xs uppercase tracking-wider font-extrabold text-neutral-700">
                 White Accuracy
               </div>
-              <div className="text-lg font-extrabold font-mono">{summary.whiteAccuracy.toFixed(1)}%</div>
+              <div className="text-xl font-black font-mono">{summary.whiteAccuracy.toFixed(1)}%</div>
             </div>
-            <div className="rounded-md bg-neutral-800 text-neutral-100 p-2 text-center border border-neutral-700">
-              <div className="text-[10px] uppercase tracking-wider font-semibold text-neutral-400">
+            <div className="rounded-md bg-neutral-800 text-neutral-100 p-2.5 text-center border border-neutral-700">
+              <div className="text-xs uppercase tracking-wider font-extrabold text-neutral-300">
                 Black Accuracy
               </div>
-              <div className="text-lg font-extrabold font-mono">{summary.blackAccuracy.toFixed(1)}%</div>
+              <div className="text-xl font-black font-mono">{summary.blackAccuracy.toFixed(1)}%</div>
             </div>
           </div>
 
@@ -149,7 +149,7 @@ export function GameReviewPanel({
               return (
                 <div
                   key={cls}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center text-xs px-1.5 py-0.5 rounded bg-neutral-950/40"
+                  className="grid grid-cols-[1fr_auto_1fr] items-center text-sm font-bold px-2 py-1 rounded bg-neutral-950/40"
                 >
                   <span className="font-mono font-bold text-neutral-200">{w}</span>
                   <span className="inline-flex items-center gap-1.5 text-neutral-300">

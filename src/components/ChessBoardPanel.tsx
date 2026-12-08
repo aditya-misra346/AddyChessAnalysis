@@ -258,7 +258,7 @@ export function ChessBoardPanel({
                 {/* Rank & file coordinates */}
                 {fIdx === 0 && (
                   <span
-                    className="absolute top-0.5 left-0.5 sm:left-1 text-[8px] sm:text-[10px] font-bold leading-none pointer-events-none"
+                    className="absolute top-0.5 left-0.5 sm:left-1 text-[10px] sm:text-xs font-extrabold leading-none pointer-events-none"
                     style={{ color: isLight ? palette.dark : palette.light }}
                   >
                     {rank}
@@ -266,7 +266,7 @@ export function ChessBoardPanel({
                 )}
                 {rIdx === 7 && (
                   <span
-                    className="absolute bottom-0.5 right-0.5 sm:right-1 text-[8px] sm:text-[10px] font-bold leading-none pointer-events-none"
+                    className="absolute bottom-0.5 right-0.5 sm:right-1 text-[10px] sm:text-xs font-extrabold leading-none pointer-events-none"
                     style={{ color: isLight ? palette.dark : palette.light }}
                   >
                     {file}
@@ -305,7 +305,7 @@ export function ChessBoardPanel({
                 {badge && (
                   <div
                     title={badge.label}
-                    className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 z-20 min-w-[16px] h-[16px] sm:min-w-[20px] sm:h-[20px] px-0.5 sm:px-1 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-extrabold text-white shadow-md border border-white/80 pointer-events-none"
+                    className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[22px] sm:h-[22px] px-1 rounded-full flex items-center justify-center text-[10px] sm:text-xs font-black text-white shadow-md border border-white/80 pointer-events-none"
                     style={{ backgroundColor: badge.bg }}
                   >
                     {badge.symbol}

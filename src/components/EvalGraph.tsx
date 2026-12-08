@@ -21,7 +21,7 @@ export function EvalGraph({ tree, onSelectNode }: EvalGraphProps) {
   const hasAnyEval = points.some((p) => p.hasEval);
   if (!hasAnyEval || points.length < 2) {
     return (
-      <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg p-3 text-[11px] text-neutral-500 text-center">
+      <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg p-3 text-xs font-semibold text-neutral-400 text-center">
         Run Game Review or step through moves to populate the Evaluation Graph.
       </div>
     );
@@ -41,9 +41,9 @@ export function EvalGraph({ tree, onSelectNode }: EvalGraphProps) {
 
   return (
     <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg p-2">
-      <div className="flex justify-between items-center text-[10px] text-neutral-400 mb-1 px-1">
+      <div className="flex justify-between items-center text-xs font-bold text-neutral-300 mb-1.5 px-1">
         <span>Evaluation Graph</span>
-        <span>Click any move to jump</span>
+        <span className="font-semibold text-neutral-400">Click any move to jump</span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}

@@ -55,8 +55,8 @@ export function EngineLinesPanel({
         <div className="flex items-center gap-2 min-w-0">
           <Cpu className="w-4 h-4 text-emerald-400 shrink-0" />
           <div className="truncate">
-            <span className="text-xs font-bold text-neutral-100">Stockfish 19</span>
-            <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono">
+            <span className="text-sm font-extrabold text-neutral-100">Stockfish 19</span>
+            <span className="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">
               {variant === "relaxed" ? "WASM Relaxed-SIMD" : "WASM SIMD128"}
             </span>
           </div>
@@ -64,7 +64,7 @@ export function EngineLinesPanel({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {snapshot && status === "ready" && (
-            <span className="text-[10px] sm:text-[11px] font-mono text-neutral-400">
+            <span className="text-xs font-mono font-bold text-neutral-300">
               d{snapshot.depth}
               <span className="hidden sm:inline">/{snapshot.seldepth}</span> · {formatNps(snapshot.nps)}
             </span>
@@ -171,12 +171,12 @@ export function EngineLinesPanel({
             return (
               <div
                 key={line.multipv}
-                className="flex items-baseline gap-2 px-3 py-1.5 text-xs hover:bg-neutral-800/60 transition"
+                className="flex items-baseline gap-2 px-3 py-2 text-sm hover:bg-neutral-800/60 transition"
                 onMouseLeave={() => onHoverPvMove(null, -1)}
               >
                 {dotColor && (
                   <span
-                    className="w-2 h-2 rounded-full shrink-0 self-center"
+                    className="w-2.5 h-2.5 rounded-full shrink-0 self-center"
                     style={{ backgroundColor: dotColor }}
                     title={
                       lineIdx === 0
@@ -188,7 +188,7 @@ export function EngineLinesPanel({
                   />
                 )}
                 <span
-                  className={`shrink-0 w-12 text-center py-0.5 rounded font-mono font-bold text-[11px] ${
+                  className={`shrink-0 w-14 text-center py-0.5 rounded font-mono font-extrabold text-xs ${
                     positive
                       ? "bg-neutral-100 text-neutral-900"
                       : "bg-neutral-800 text-neutral-100 border border-neutral-700"
@@ -196,7 +196,7 @@ export function EngineLinesPanel({
                 >
                   {scoreStr}
                 </span>
-                <div className="flex flex-wrap gap-x-1.5 gap-y-0.5 font-mono text-neutral-200 leading-relaxed min-w-0">
+                <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono font-semibold text-neutral-100 leading-relaxed min-w-0">
                   {line.pvSan.slice(0, 10).map((san, idx) => (
                     <button
                       key={`${line.multipv}-${idx}`}
@@ -213,7 +213,7 @@ export function EngineLinesPanel({
             );
           })}
           {snapshot && (
-            <div className="px-3 py-1 bg-neutral-950/40 flex justify-between text-[10px] font-mono text-neutral-500">
+            <div className="px-3 py-1.5 bg-neutral-950/40 flex justify-between text-xs font-mono font-semibold text-neutral-400">
               <span>
                 Depth {snapshot.depth}
                 {!infiniteMode && depthCap ? ` / cap ${depthCap}` : " (∞)"}
@@ -226,24 +226,24 @@ export function EngineLinesPanel({
 
           {/* Arrow Color Legend */}
           <div
-            className="px-3 py-1.5 bg-neutral-950/60 border-t border-neutral-800/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-neutral-400"
+            className="px-3 py-2 bg-neutral-950/60 border-t border-neutral-800/80 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-neutral-300"
             data-testid="arrow-color-legend"
           >
-            <span className="font-semibold text-neutral-300">Arrows:</span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#22c55e]" />
+            <span className="font-bold text-neutral-100">Arrows:</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e]" />
               Green = Best (#1)
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#38bdf8]" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#38bdf8]" />
               Blue = 2nd Best (#2)
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#a855f7]" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#a855f7]" />
               Purple = 3rd Best (#3)
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#f59e0b]" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]" />
               Orange = Your arrow
             </span>
           </div>

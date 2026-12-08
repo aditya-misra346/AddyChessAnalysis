@@ -28,13 +28,13 @@ export function PlayEngineControls({
   onToggleActive,
 }: PlayEngineControlsProps) {
   return (
-    <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg p-3 space-y-3 text-xs">
+    <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg p-3.5 space-y-3 text-sm font-semibold">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 font-bold text-neutral-100">
+        <div className="flex items-center gap-1.5 font-extrabold text-neutral-100">
           <Swords className="w-4 h-4 text-amber-400" />
           Play vs Stockfish 19 from Here
         </div>
-        {engineThinking && <span className="text-[11px] text-amber-300 animate-pulse">Thinking...</span>}
+        {engineThinking && <span className="text-xs font-bold text-amber-300 animate-pulse">Thinking...</span>}
       </div>
 
       {gameOver && (
@@ -109,7 +109,7 @@ export function PlayEngineControls({
         type="button"
         onClick={onToggleActive}
         disabled={!engineReady}
-        className={`w-full py-2 rounded font-bold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-40 ${
+        className={`w-full py-2.5 rounded font-extrabold text-sm inline-flex items-center justify-center gap-1.5 transition disabled:opacity-40 ${
           active
             ? "bg-red-600/85 hover:bg-red-600 text-white"
             : "bg-amber-600 hover:bg-amber-500 text-white"

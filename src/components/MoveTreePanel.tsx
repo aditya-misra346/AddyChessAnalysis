@@ -73,16 +73,16 @@ export function MoveTreePanel({
         key={node.id}
         type="button"
         onClick={() => onSelectNode(node.id)}
-        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-mono transition ${
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-sm font-mono font-bold transition ${
           active
-            ? "bg-emerald-600 text-white font-bold"
-            : "text-neutral-200 hover:bg-neutral-800"
+            ? "bg-emerald-600 text-white font-extrabold"
+            : "text-neutral-100 hover:bg-neutral-800"
         }`}
       >
         <span>{node.san}</span>
         {badge && (
           <span
-            className="text-[9px] px-1 rounded font-bold text-white leading-tight"
+            className="text-[10px] px-1 rounded font-extrabold text-white leading-tight"
             style={{ backgroundColor: badge.bg }}
           >
             {badge.symbol}
@@ -136,8 +136,8 @@ export function MoveTreePanel({
   return (
     <div className="bg-neutral-900/95 border border-neutral-800 rounded-lg flex flex-col overflow-hidden">
       {/* Opening Banner */}
-      <div className="px-3 py-1.5 bg-neutral-950/60 border-b border-neutral-800 flex items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-1.5 min-w-0 text-neutral-300 truncate">
+      <div className="px-3 py-2 bg-neutral-950/60 border-b border-neutral-800 flex items-center justify-between gap-2 text-sm font-bold">
+        <div className="flex items-center gap-1.5 min-w-0 text-neutral-100 truncate">
           <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
           <span className="truncate">
             {opening ? `${opening.eco} · ${opening.name}` : "Starting Position"}
@@ -170,14 +170,14 @@ export function MoveTreePanel({
       {/* Move List */}
       <div className="p-2 max-h-[200px] sm:max-h-[220px] overflow-y-auto overscroll-contain space-y-0.5">
         {rows.length === 0 ? (
-          <div className="text-xs text-neutral-500 text-center py-6">
+          <div className="text-sm font-semibold text-neutral-400 text-center py-6">
             Play moves on the board or paste a PGN to analyze.
           </div>
         ) : (
           rows.map((row) => (
             <React.Fragment key={`row-${row.moveNum}-${row.white?.id ?? row.black?.id}`}>
-              <div className="grid grid-cols-[36px_1fr_1fr] items-center gap-1 px-1 py-0.5 rounded hover:bg-neutral-800/30">
-                <span className="text-[11px] font-mono text-neutral-500">{row.moveNum}.</span>
+              <div className="grid grid-cols-[40px_1fr_1fr] items-center gap-1 px-1 py-0.5 rounded hover:bg-neutral-800/30">
+                <span className="text-xs font-mono font-bold text-neutral-400">{row.moveNum}.</span>
                 <div>{row.white ? renderMoveBtn(row.white) : <span className="text-neutral-600 text-xs">...</span>}</div>
                 <div>{row.black ? renderMoveBtn(row.black) : null}</div>
               </div>

@@ -50,9 +50,9 @@ export function SettingsDrawer({
 }: SettingsDrawerProps) {
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex justify-end">
-      <div className="bg-neutral-900 border-l border-neutral-800 w-full max-w-sm h-full p-4 space-y-5 overflow-y-auto shadow-2xl text-xs">
+      <div className="bg-neutral-900 border-l border-neutral-800 w-full max-w-sm h-full p-4 space-y-5 overflow-y-auto shadow-2xl text-sm font-semibold">
         <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-          <h2 className="text-sm font-bold text-neutral-100">Engine & Board Settings</h2>
+          <h2 className="text-base font-extrabold text-neutral-100">Engine & Board Settings</h2>
           <button type="button" onClick={onClose} className="text-neutral-400 hover:text-white">
             <X className="w-4 h-4" />
           </button>

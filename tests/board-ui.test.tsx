@@ -64,9 +64,10 @@ describe("ChessBoardPanel", () => {
 });
 
 describe("SiteFooter", () => {
-  it("renders 'Made by Aditya Misra' branding cleanly", () => {
-    const { getByText } = render(<SiteFooter />);
+  it("renders 'Made by Aditya Misra' branding cleanly without Stockfish footer line", () => {
+    const { getByText, queryByText } = render(<SiteFooter />);
     expect(getByText(/Made by Aditya Misra/i)).toBeTruthy();
+    expect(queryByText(/Powered by Stockfish 19 WASM/i)).toBeNull();
   });
 });
 

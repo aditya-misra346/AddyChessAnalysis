@@ -54,7 +54,7 @@ export function EvalBar({ score, wdl, turn, flipped, showWdl }: EvalBarProps) {
         <div className="absolute inset-x-0 top-1/2 h-px bg-amber-500/50 pointer-events-none" />
 
         <span
-          className={`absolute inset-x-0 text-center text-[9px] sm:text-[10px] font-bold tracking-tight px-0.5 leading-none pointer-events-none ${
+          className={`absolute inset-x-0 text-center text-[10px] sm:text-xs font-black tracking-tight px-0.5 leading-none pointer-events-none ${
             scoreAtBottom ? "bottom-1.5" : "top-1.5"
           } ${
             (scoreAtBottom && bottomIsWhite) || (!scoreAtBottom && !bottomIsWhite)
@@ -67,10 +67,10 @@ export function EvalBar({ score, wdl, turn, flipped, showWdl }: EvalBarProps) {
       </div>
 
       {showWdl && wdlPct && (
-        <div className="mt-1.5 w-9 text-[9px] leading-tight text-center text-neutral-400 font-mono">
-          <div className="text-neutral-200">{wdlPct.w}%</div>
+        <div className="mt-1.5 w-10 text-[11px] leading-tight text-center text-neutral-300 font-mono font-bold">
+          <div className="text-neutral-100">{wdlPct.w}%</div>
           <div>{wdlPct.d}%</div>
-          <div className="text-neutral-500">{wdlPct.l}%</div>
+          <div className="text-neutral-400">{wdlPct.l}%</div>
         </div>
       )}
     </div>
