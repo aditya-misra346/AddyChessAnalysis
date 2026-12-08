@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Swords, Square } from "lucide-react";
+import { Swords, Square, Trophy } from "lucide-react";
+import type { GameOverInfo } from "@/lib/gameStatus";
 
 export interface PlayEngineControlsProps {
   active: boolean;
@@ -9,6 +10,7 @@ export interface PlayEngineControlsProps {
   elo: number | null; // null = Max Stockfish 19 Strength
   engineThinking: boolean;
   engineReady: boolean;
+  gameOver: GameOverInfo | null;
   onChangeUserColor: (c: "w" | "b") => void;
   onChangeElo: (elo: number | null) => void;
   onToggleActive: () => void;
@@ -20,6 +22,7 @@ export function PlayEngineControls({
   elo,
   engineThinking,
   engineReady,
+  gameOver,
   onChangeUserColor,
   onChangeElo,
   onToggleActive,
@@ -33,6 +36,24 @@ export function PlayEngineControls({
         </div>
         {engineThinking && <span className="text-[11px] text-amber-300 animate-pulse">Thinking...</span>}
       </div>
+
+      {gameOver && (
+        <div
+          className={`rounded-md p-2.5 border flex items-start gap-2 ${
+            gameOver.tone === "win"
+              ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-200"
+              : gameOver.tone === "loss"
+                ? "bg-red-950/60 border-red-500/50 text-red-200"
+                : "bg-amber-950/60 border-amber-500/50 text-amber-200"
+          }`}
+        >
+          <Trophy className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-bold">{gameOver.title}</div>
+            <div className="text-[11px] opacity-90">{gameOver.subtitle}</div>
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-2">
         <button

@@ -13,6 +13,8 @@ import {
   Sparkles,
   Swords,
   ListTree,
+  Trophy,
+  X,
 } from "lucide-react";
 import {
   addMove,
@@ -50,6 +52,7 @@ import {
   type ReviewSummary,
 } from "@/lib/gameReview";
 import { playChessSound } from "@/lib/sounds";
+import { getGameOverInfo, type GameOverInfo } from "@/lib/gameStatus";
 import { EvalBar } from "./EvalBar";
 import { ChessBoardPanel, type BoardArrow, type BoardTheme } from "./ChessBoardPanel";
 import { EngineLinesPanel } from "./EngineLinesPanel";
@@ -117,6 +120,8 @@ export function AnalysisWorkspace() {
   const [playUserColor, setPlayUserColor] = useState<"w" | "b">("w");
   const [playElo, setPlayElo] = useState<number | null>(2000);
   const [engineThinking, setEngineThinking] = useState(false);
+  const [playGameOver, setPlayGameOver] = useState<{ nodeId: string; info: GameOverInfo } | null>(null);
+  const [gameOverDismissedNodeId, setGameOverDismissedNodeId] = useState<string | null>(null);
 
   const clientRef = useRef<EngineClient | null>(null);
 
@@ -238,20 +243,28 @@ export function AnalysisWorkspace() {
     multiPV,
   ]);
 
-  // Play vs Engine turn handler
+  // Play vs Engine turn & game-over handler
   useEffect(() => {
     const client = clientRef.current;
     if (!playActive || !client || engineStatus !== "ready" || reviewRunning) return;
-    if (currentTurn === playUserColor) return;
 
-    let cancelled = false;
-    const c = new Chess(currentNode.fen);
-    if (c.isGameOver()) {
+    // Check game over FIRST on BOTH user's and Stockfish's turns so player checkmate is always caught!
+    const over = getGameOverInfo(currentNode.fen, {
+      playMode: true,
+      userColor: playUserColor,
+    });
+    if (over) {
       setPlayActive(false);
+      setEngineThinking(false);
+      setPlayGameOver({ nodeId: currentNode.id, info: over });
+      setGameOverDismissedNodeId(null);
       if (soundEnabled) playChessSound("end");
       return;
     }
 
+    if (currentTurn === playUserColor) return;
+
+    let cancelled = false;
     setEngineThinking(true);
     client
       .getBestMove(currentNode.fen, { movetimeMs: 750, elo: playElo })
@@ -261,7 +274,8 @@ export function AnalysisWorkspace() {
           const next = addMove(prev, uci);
           if (soundEnabled && next.currentId !== prev.currentId) {
             const nc = new Chess(next.nodes[next.currentId].fen);
-            if (nc.inCheck()) playChessSound("check");
+            if (nc.isGameOver()) playChessSound("end");
+            else if (nc.inCheck()) playChessSound("check");
             else playChessSound("move");
           }
           return next;
@@ -275,7 +289,17 @@ export function AnalysisWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [playActive, playUserColor, playElo, currentNode.fen, currentTurn, engineStatus, reviewRunning, soundEnabled]);
+  }, [
+    playActive,
+    playUserColor,
+    playElo,
+    currentNode.id,
+    currentNode.fen,
+    currentTurn,
+    engineStatus,
+    reviewRunning,
+    soundEnabled,
+  ]);
 
   // Handle user board move (supports normal analysis + Retry Mistake drill)
   const handleUserMove = useCallback(
@@ -509,7 +533,17 @@ export function AnalysisWorkspace() {
       .filter((x): x is NonNullable<typeof x> => x !== null);
   }, [showArrows, playActive, retryModeNodeId, snapshot, currentNode.fen]);
 
+  const currentGameOver = useMemo(() => {
+    if (playGameOver && playGameOver.nodeId === currentNode.id) {
+      return playGameOver.info;
+    }
+    return getGameOverInfo(currentNode.fen);
+  }, [playGameOver, currentNode.id, currentNode.fen]);
+
   const activeEvalScore =
+    (currentGameOver?.reason === "checkmate" && currentGameOver.winner
+      ? ({ type: "mate", value: currentGameOver.winner === "w" ? 1 : -1 } as const)
+      : null) ??
     (snapshot?.fen === currentNode.fen ? snapshot.lines[0]?.score : null) ??
     currentNode.evalScore ??
     null;
@@ -581,6 +615,8 @@ export function AnalysisWorkspace() {
               if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
               setRetryQueue([]);
               setPlayActive(false);
+              setPlayGameOver(null);
+              setGameOverDismissedNodeId(null);
             }}
             title="Reset to Starting Position"
             className="min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
@@ -632,21 +668,98 @@ export function AnalysisWorkspace() {
                 showWdl={false}
               />
             </div>
-            <ChessBoardPanel
-              fen={displayFen}
-              flipped={flipped}
-              theme={boardTheme}
-              lastMove={
-                !previewFen && currentNode.from && currentNode.to
-                  ? { from: currentNode.from, to: currentNode.to }
-                  : undefined
-              }
-              classification={!previewFen ? currentNode.classification : undefined}
-              engineArrows={previewFen ? [] : engineArrows}
-              onMove={handleUserMove}
-              interactive={!reviewRunning && (!playActive || currentTurn === playUserColor)}
-              soundEnabled={soundEnabled}
-            />
+            <div className="relative flex-1 max-w-[min(calc(100vw-2.75rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)]">
+              <ChessBoardPanel
+                fen={displayFen}
+                flipped={flipped}
+                theme={boardTheme}
+                lastMove={
+                  !previewFen && currentNode.from && currentNode.to
+                    ? { from: currentNode.from, to: currentNode.to }
+                    : undefined
+                }
+                classification={!previewFen ? currentNode.classification : undefined}
+                engineArrows={previewFen ? [] : engineArrows}
+                onMove={handleUserMove}
+                interactive={!reviewRunning && (!playActive || currentTurn === playUserColor)}
+                soundEnabled={soundEnabled}
+              />
+
+              {/* Game Over Banner Overlay (Checkmate / Stalemate / Draw) */}
+              {currentGameOver && !previewFen && gameOverDismissedNodeId !== currentNode.id && (
+                <div
+                  role="status"
+                  data-testid="game-over-banner"
+                  className="absolute inset-0 z-30 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4 rounded-md"
+                >
+                  <div className="bg-neutral-900/95 border border-neutral-700 rounded-xl p-4 sm:p-5 max-w-xs w-full text-center shadow-2xl space-y-3 relative">
+                    <button
+                      type="button"
+                      onClick={() => setGameOverDismissedNodeId(currentNode.id)}
+                      aria-label="Dismiss game over message"
+                      className="absolute top-2.5 right-2.5 text-neutral-400 hover:text-white p-1 rounded"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+
+                    <div
+                      className={`w-11 h-11 mx-auto rounded-full flex items-center justify-center ${
+                        currentGameOver.tone === "win"
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                          : currentGameOver.tone === "loss"
+                            ? "bg-red-500/20 text-red-400 border border-red-500/40"
+                            : "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                      }`}
+                    >
+                      <Trophy className="w-5 h-5" />
+                    </div>
+
+                    <div className="space-y-1">
+                      <h2 className="text-base font-extrabold text-neutral-100">
+                        {currentGameOver.title}
+                      </h2>
+                      <p className="text-xs text-neutral-300">{currentGameOver.subtitle}</p>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGameOverDismissedNodeId(currentNode.id);
+                          setActiveTab("review");
+                          handleStartReview();
+                        }}
+                        className="w-full py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                      >
+                        Review Game
+                      </button>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTree(createTree(START_FEN));
+                            setReviewSummary(null);
+                            setPlayGameOver(null);
+                            setGameOverDismissedNodeId(null);
+                            if (activeTab === "play") setPlayActive(true);
+                          }}
+                          className="py-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold"
+                        >
+                          New Game
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGameOverDismissedNodeId(currentNode.id)}
+                          className="py-1.5 rounded-md bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-medium"
+                        >
+                          Inspect Board
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {showWdl && activeWdl && (
@@ -805,9 +918,14 @@ export function AnalysisWorkspace() {
               elo={playElo}
               engineThinking={engineThinking}
               engineReady={engineStatus === "ready"}
+              gameOver={currentGameOver}
               onChangeUserColor={setPlayUserColor}
               onChangeElo={setPlayElo}
-              onToggleActive={() => setPlayActive((a) => !a)}
+              onToggleActive={() => {
+                setPlayGameOver(null);
+                setGameOverDismissedNodeId(null);
+                setPlayActive((a) => !a);
+              }}
             />
           )}
 
