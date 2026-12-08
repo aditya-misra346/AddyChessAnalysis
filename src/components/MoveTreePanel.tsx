@@ -44,15 +44,15 @@ export function MoveTreePanel({
     currentParent && currentParent.children.indexOf(tree.currentId) > 0
   );
 
-  // Pair mainline plies into full-move rows
+  // Pair mainline moves into full-move rows using exact moveNumber and color
   const rows: Array<{ moveNum: number; white?: MoveNode; black?: MoveNode; variations: MoveNode[] }> = [];
   for (let i = 0; i < mainlineIds.length; i++) {
     const node = tree.nodes[mainlineIds[i]];
     if (!node) continue;
     const parent = node.parentId ? tree.nodes[node.parentId] : null;
     const siblings = parent ? parent.children.slice(1).map((id) => tree.nodes[id]).filter(Boolean) : [];
-    const moveNum = Math.ceil(node.ply / 2);
-    if (node.ply % 2 === 1) {
+    const moveNum = node.moveNumber;
+    if (node.color === "w") {
       rows.push({ moveNum, white: node, variations: siblings });
     } else {
       const last = rows[rows.length - 1];
@@ -92,30 +92,42 @@ export function MoveTreePanel({
     );
   };
 
-  const renderVariationLine = (startNode: MoveNode): React.ReactNode => {
-    const line: MoveNode[] = [];
+  const renderVariationLine = (startNode: MoveNode, depth = 0): React.ReactNode => {
+    const items: React.ReactNode[] = [];
     let cur: MoveNode | undefined = startNode;
-    while (cur && line.length < 16) {
-      line.push(cur);
-      cur = cur.children[0] ? tree.nodes[cur.children[0]] : undefined;
+    let idx = 0;
+    while (cur && idx < 400) {
+      const node: MoveNode = cur;
+      const showNum = node.color === "w" || idx === 0;
+      const parent = node.parentId ? tree.nodes[node.parentId] : null;
+      const subVars =
+        idx > 0 && parent && parent.children[0] === node.id
+          ? parent.children.slice(1).map((id) => tree.nodes[id]).filter(Boolean)
+          : [];
+      items.push(
+        <React.Fragment key={node.id}>
+          {showNum && (
+            <span className="text-neutral-500 font-mono">
+              {node.moveNumber}
+              {node.color === "w" ? "." : "..."}
+            </span>
+          )}
+          {renderMoveBtn(node)}
+          {subVars.map((sv) => renderVariationLine(sv, depth + 1))}
+        </React.Fragment>
+      );
+      cur = node.children[0] ? tree.nodes[node.children[0]] : undefined;
+      idx++;
     }
     return (
       <div
         key={`var-${startNode.id}`}
-        className="col-span-3 pl-4 py-0.5 text-[11px] text-neutral-400 flex flex-wrap items-center gap-1 border-l-2 border-neutral-700 ml-2"
+        className={`col-span-3 py-0.5 text-[11px] text-neutral-400 flex flex-wrap items-center gap-1 border-l-2 border-neutral-700 ${
+          depth === 0 ? "pl-3 ml-2" : "pl-2 ml-1 w-full"
+        }`}
       >
         <span className="text-neutral-500">(</span>
-        {line.map((n, idx) => (
-          <React.Fragment key={n.id}>
-            {(n.ply % 2 === 1 || idx === 0) && (
-              <span className="text-neutral-500 font-mono">
-                {Math.ceil(n.ply / 2)}
-                {n.ply % 2 === 1 ? "." : "..."}
-              </span>
-            )}
-            {renderMoveBtn(n)}
-          </React.Fragment>
-        ))}
+        {items}
         <span className="text-neutral-500">)</span>
       </div>
     );

@@ -1,0 +1,82 @@
+name: CI & Stockfish 19 WASM Auto-Sync
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit & component tests
+        run: npm test
+
+      - name: Production build (with NNUE fetch & chunking)
+        run: npm run build
+
+  rebuild-wasm-and-commit:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check if engine/ changed
+        id: changes
+        run: |
+          if git rev-parse HEAD~1 >/dev/null 2>&1 && git diff --name-only HEAD~1 HEAD | grep -q '^engine/'; then
+            echo "engine_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "engine_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Emscripten
+        if: steps.changes.outputs.engine_changed == 'true'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Setup Node.js
+        if: steps.changes.outputs.engine_changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch NNUE & Rebuild Stockfish 19 WASM
+        if: steps.changes.outputs.engine_changed == 'true'
+        run: |
+          node scripts/fetch-nnue.mjs
+          bash engine/build_wasm.sh
+          node tests/wasm-smoke.mjs simd
+          node tests/wasm-smoke.mjs relaxed
+
+      - name: Auto-commit verified WASM artifacts
+        if: steps.changes.outputs.engine_changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/engine/bin/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(wasm): rebuild verified Stockfish 19 WASM binaries [skip ci]"
+            git push origin HEAD:main
+          fi

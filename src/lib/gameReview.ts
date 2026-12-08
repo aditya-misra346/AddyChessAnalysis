@@ -155,7 +155,7 @@ export function summarizeReview(nodes: MoveNode[]): ReviewSummary {
 
   for (const n of nodes) {
     if (n.ply === 0 || !n.classification) continue;
-    const isWhite = n.ply % 2 === 1;
+    const isWhite = n.color === "w";
     if (isWhite) {
       whiteCounts[n.classification]++;
       if (n.epLoss !== undefined) whiteLosses.push(n.epLoss);

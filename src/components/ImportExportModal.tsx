@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Chess } from "chess.js";
 import { X, Copy, Check, Upload } from "lucide-react";
+import { importPgn, START_FEN } from "@/lib/moveTree";
 
 export interface ImportExportModalProps {
   currentFen: string;
@@ -35,9 +36,17 @@ export function ImportExportModal({
   };
 
   const handleLoadPgn = () => {
-    if (!pgnInput.trim()) return;
+    const text = pgnInput.trim();
+    if (!text) return;
+    const parsed = importPgn(text);
+    const hasMoves = parsed.nodes[parsed.rootId].children.length > 0;
+    const hasCustomFen = parsed.nodes[parsed.rootId].fen !== START_FEN;
+    if (!hasMoves && !hasCustomFen) {
+      setError("Could not parse any valid chess moves or FEN from the pasted PGN.");
+      return;
+    }
     setError(null);
-    onImportPgn(pgnInput);
+    onImportPgn(text);
     onClose();
   };
 

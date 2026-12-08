@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { Chess, type Square } from "chess.js";
 import type { Classification } from "@/lib/moveTree";
 import { playChessSound } from "@/lib/sounds";
@@ -77,6 +77,14 @@ export function ChessBoardPanel({
   const [userHighlights, setUserHighlights] = useState<Record<string, boolean>>({});
   const [userArrows, setUserArrows] = useState<BoardArrow[]>([]);
   const rightDragStart = useRef<string | null>(null);
+
+  useEffect(() => {
+    setSelected(null);
+    setDragFrom(null);
+    setPendingPromo(null);
+    setUserHighlights({});
+    setUserArrows([]);
+  }, [fen]);
 
   const chess = useMemo(() => {
     try {
@@ -271,7 +279,8 @@ export function ChessBoardPanel({
                     src={`/pieces/neo/${pieceKey}.svg`}
                     alt={pieceKey}
                     draggable={interactive && piece?.color === chess.turn()}
-                    onDragStart={() => {
+                    onDragStart={(e) => {
+                      e.dataTransfer?.setData("text/plain", sq);
                       setDragFrom(sq);
                       setSelected(sq);
                     }}

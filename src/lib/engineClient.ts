@@ -84,7 +84,7 @@ export function detectBestWasmVariant(): EngineVariant {
     0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
     0x01, 0x08, 0x01, 0x60, 0x03, 0x7b, 0x7b, 0x7b, 0x01, 0x7b,
     0x03, 0x02, 0x01, 0x00,
-    0x0a, 0x0c, 0x01, 0x0a, 0x00,
+    0x0a, 0x0d, 0x01, 0x0b, 0x00,
     0x20, 0x00, 0x20, 0x01, 0x20, 0x02,
     0xfd, 0x93, 0x02,
     0x0b,
@@ -124,6 +124,9 @@ export class EngineClient {
   private searchSeq = 0;
   private active: ActiveSearch | null = null;
   private pending: ActiveSearch | null = null;
+  private pendingOptions: EngineOptions | null = null;
+  private activeInitCancel: (() => void) | null = null;
+  private initSeq = 0;
   private throttleTimer: ReturnType<typeof setTimeout> | null = null;
   private currentMultiPV = 3;
   private currentLimitStrength = false;
@@ -164,14 +167,21 @@ export class EngineClient {
       );
     }
 
+    const myInitSeq = ++this.initSeq;
     const variant = detectBestWasmVariant();
     const nnueBytes = await loadNnueWeights({
       customFile: opts.customNnueFile,
       onProgress: opts.onProgress,
     });
+    if (myInitSeq !== this.initSeq) {
+      throw new Error("Engine initialization superseded");
+    }
 
     opts.onProgress?.(99, `Starting Stockfish 19 (${variant === "relaxed" ? "Relaxed SIMD" : "SIMD128"})...`);
     await this.initWithBuffer(nnueBytes, variant, opts.preset, opts.multiPV ?? 3);
+    if (myInitSeq !== this.initSeq) {
+      throw new Error("Engine initialization superseded");
+    }
     this.attachVisibilityListener();
     opts.onProgress?.(100, "Stockfish 19 ready");
     return variant;
@@ -191,30 +201,48 @@ export class EngineClient {
     this.worker = worker;
 
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Stockfish 19 worker init timed out")), 45000);
+      let settled = false;
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        if (this.activeInitCancel === cancelInit) {
+          this.activeInitCancel = null;
+        }
+        fn();
+      };
+
+      const cancelInit = () => {
+        finish(() => reject(new Error("Engine initialization superseded")));
+      };
+      this.activeInitCancel = cancelInit;
+
+      const timeout = setTimeout(
+        () => finish(() => reject(new Error("Stockfish 19 worker init timed out"))),
+        45000
+      );
 
       worker.onmessage = (ev) => {
         const msg = ev.data as { type?: string; line?: string; message?: string };
         if (!msg) return;
         if (msg.type === "ready") {
-          clearTimeout(timeout);
-          this.ready = true;
-          resolve();
+          finish(() => {
+            this.ready = true;
+            resolve();
+          });
         } else if (msg.type === "error") {
-          clearTimeout(timeout);
           const errText = msg.message || "Engine worker error";
           this.onErrorCb?.(errText);
-          if (!this.ready) reject(new Error(errText));
+          if (!this.ready) finish(() => reject(new Error(errText)));
         } else if (msg.type === "uci" && msg.line) {
           this.handleUciLine(msg.line);
         }
       };
 
       worker.onerror = (err) => {
-        clearTimeout(timeout);
         const errText = err instanceof Error ? err.message : "Worker crashed";
         this.onErrorCb?.(errText);
-        if (!this.ready) reject(new Error(errText));
+        if (!this.ready) finish(() => reject(new Error(errText)));
       };
 
       // Copy into transferable buffer so caller's buffer isn't detached unexpectedly
@@ -239,7 +267,7 @@ export class EngineClient {
     this.worker.postMessage({ type: "cmd", cmd });
   }
 
-  setOptions(opts: EngineOptions): void {
+  private applyOptionsNow(opts: EngineOptions): void {
     if (!this.ready) return;
     if (opts.threads !== undefined) {
       this.send(`setoption name Threads value ${Math.max(1, Math.min(16, opts.threads))}`);
@@ -259,6 +287,54 @@ export class EngineClient {
       this.currentElo = Math.max(1320, Math.min(3190, opts.elo));
       this.send(`setoption name UCI_Elo value ${this.currentElo}`);
     }
+  }
+
+  private flushPendingOptions(): void {
+    if (!this.pendingOptions) return;
+    const opts = this.pendingOptions;
+    this.pendingOptions = null;
+    this.applyOptionsNow(opts);
+  }
+
+  setOptions(opts: EngineOptions): void {
+    if (!this.ready) return;
+    // Never send blocking setoption (Threads/Hash/UCI_LimitStrength) while a search is running
+    // because Stockfish's resize_threads/set_tt_size blocks on wait_for_search_finished().
+    if (this.active) {
+      this.pendingOptions = { ...(this.pendingOptions ?? {}), ...opts };
+      this.active.superseded = true;
+      if (!this.active.stopSent) {
+        this.active.stopSent = true;
+        this.send("stop");
+      }
+      if (!this.pending && this.lastContinuousRequest) {
+        const { fen, opts: searchOpts, onUpdate } = this.lastContinuousRequest;
+        const nextMultiPV = opts.multiPV ?? searchOpts.multiPV;
+        this.lastContinuousRequest = {
+          fen,
+          opts: { ...searchOpts, multiPV: nextMultiPV },
+          onUpdate,
+        };
+        this.pending = {
+          id: ++this.searchSeq,
+          fen,
+          turn: fen.split(" ")[1] === "b" ? "b" : "w",
+          depth: searchOpts.depth,
+          multiPV: nextMultiPV,
+          superseded: false,
+          stopSent: false,
+          linesByPv: new Map(),
+          maxDepth: 0,
+          seldepth: 0,
+          nodes: 0,
+          nps: 0,
+          hashfull: 0,
+          onUpdate,
+        };
+      }
+      return;
+    }
+    this.applyOptionsNow(opts);
   }
 
   analyzePosition(
@@ -294,10 +370,18 @@ export class EngineClient {
     opts: { movetimeMs?: number; depth?: number; elo?: number | null } = {}
   ): Promise<string> {
     this.lastContinuousRequest = null;
-    if (opts.elo != null) {
-      this.setOptions({ limitStrength: true, elo: opts.elo });
+    const useLimit = opts.elo != null;
+    if (useLimit) {
+      this.pendingOptions = {
+        ...(this.pendingOptions ?? {}),
+        limitStrength: true,
+        elo: opts.elo!,
+      };
     } else if (this.currentLimitStrength) {
-      this.setOptions({ limitStrength: false });
+      this.pendingOptions = {
+        ...(this.pendingOptions ?? {}),
+        limitStrength: false,
+      };
     }
 
     return new Promise((resolve, reject) => {
@@ -307,12 +391,19 @@ export class EngineClient {
         movetimeMs: opts.movetimeMs ?? 800,
         multiPV: 1,
         onComplete: (snap) => {
-          if (opts.elo != null) {
-            this.setOptions({ limitStrength: false });
+          if (useLimit) {
+            this.applyOptionsNow({ limitStrength: false });
           }
           resolve(snap.bestMove ?? snap.lines[0]?.pvUci[0] ?? "");
         },
-        onCancel: () => reject(new Error("Move search cancelled")),
+        onCancel: () => {
+          if (useLimit && !this.active) {
+            this.applyOptionsNow({ limitStrength: false });
+          } else if (useLimit) {
+            this.pendingOptions = { ...(this.pendingOptions ?? {}), limitStrength: false };
+          }
+          reject(new Error("Move search cancelled"));
+        },
       });
     });
   }
@@ -383,6 +474,7 @@ export class EngineClient {
   }
 
   private startSearch(search: ActiveSearch): void {
+    this.flushPendingOptions();
     this.active = search;
     this.clearThrottle();
     if (search.multiPV !== this.currentMultiPV) {
@@ -412,6 +504,7 @@ export class EngineClient {
       } else if (finished?.superseded) {
         finished.onCancel?.();
       }
+      this.flushPendingOptions();
       if (this.pending) {
         const next = this.pending;
         this.pending = null;
@@ -500,6 +593,11 @@ export class EngineClient {
 
   dispose(): void {
     this.clearThrottle();
+    if (this.activeInitCancel) {
+      const cancel = this.activeInitCancel;
+      this.activeInitCancel = null;
+      cancel();
+    }
     if (typeof document !== "undefined" && this.onVisibilityChangeBound) {
       document.removeEventListener("visibilitychange", this.onVisibilityChangeBound);
       this.onVisibilityChangeBound = null;
@@ -516,5 +614,6 @@ export class EngineClient {
     this.ready = false;
     this.active = null;
     this.pending = null;
+    this.pendingOptions = null;
   }
 }

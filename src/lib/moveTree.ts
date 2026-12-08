@@ -29,6 +29,8 @@ export interface MoveNode {
   from: string;
   to: string;
   ply: number;
+  color: "w" | "b";
+  moveNumber: number;
   comment?: string;
   evalScore?: EvalScore;
   wdl?: [number, number, number];
@@ -51,6 +53,8 @@ export function createTree(
 ): MoveTree {
   const chess = new Chess(initialFen);
   const fen = chess.fen();
+  const fullmove = Number.parseInt(fen.split(" ")[5] ?? "1", 10) || 1;
+  const sideToMove: "w" | "b" = fen.split(" ")[1] === "b" ? "b" : "w";
   const root: MoveNode = {
     id: "n0",
     parentId: null,
@@ -61,6 +65,8 @@ export function createTree(
     from: "",
     to: "",
     ply: 0,
+    color: sideToMove === "w" ? "b" : "w",
+    moveNumber: fullmove,
   };
   return {
     rootId: "n0",
@@ -86,6 +92,8 @@ export function addMove(tree: MoveTree, moveInput: string): MoveTree {
   if (!parent) return tree;
 
   const chess = new Chess(parent.fen);
+  const moverColor: "w" | "b" = chess.turn();
+  const moveNumber = Number.parseInt(parent.fen.split(" ")[5] ?? "1", 10) || 1;
   const uciParsed = parseUciMove(moveInput);
   let played;
   try {
@@ -114,6 +122,8 @@ export function addMove(tree: MoveTree, moveInput: string): MoveTree {
     from: played.from,
     to: played.to,
     ply: parent.ply + 1,
+    color: moverColor,
+    moveNumber,
   };
 
   return {
@@ -281,10 +291,9 @@ const NAG_MAP: Partial<Record<Classification, string>> = {
   blunder: "$4",
 };
 
-function formatMoveNumber(ply: number, forceBlackDots: boolean): string {
-  const moveNum = Math.ceil(ply / 2);
-  if (ply % 2 === 1) return `${moveNum}. `;
-  return forceBlackDots ? `${moveNum}... ` : "";
+function formatMoveNumber(node: MoveNode, forceBlackDots: boolean): string {
+  if (node.color === "w") return `${node.moveNumber}. `;
+  return forceBlackDots ? `${node.moveNumber}... ` : "";
 }
 
 function serializeBranch(tree: MoveTree, startId: string, forceNumber: boolean): string {
@@ -295,7 +304,7 @@ function serializeBranch(tree: MoveTree, startId: string, forceNumber: boolean):
   while (curId) {
     const node: MoveNode | undefined = tree.nodes[curId];
     if (!node) break;
-    const prefix = formatMoveNumber(node.ply, needNum);
+    const prefix = formatMoveNumber(node, needNum);
     let tok = `${prefix}${node.san}`;
     const nag = node.classification ? NAG_MAP[node.classification] : undefined;
     if (nag) tok += ` ${nag}`;
@@ -310,7 +319,7 @@ function serializeBranch(tree: MoveTree, startId: string, forceNumber: boolean):
       }
       needNum = true;
     } else {
-      needNum = node.ply % 2 === 0;
+      needNum = node.color === "b";
     }
 
     curId = node.children[0];
@@ -387,12 +396,17 @@ export function importPgn(rawPgn: string): MoveTree {
   const headers: Record<string, string> = {};
   const lines = rawPgn.replace(/\r\n/g, "\n").split("\n");
   const bodyLines: string[] = [];
+  let seenBody = false;
 
   for (const line of lines) {
-    const m = line.trim().match(/^\[([A-Za-z0-9_]+)\s+"(.*)"\]$/);
+    const trimmed = line.trim();
+    const m = trimmed.match(/^\[([A-Za-z0-9_]+)\s+"(.*)"\]$/);
     if (m) {
+      // Stop at the start of a second game in multi-game PGNs
+      if (seenBody) break;
       headers[m[1]] = m[2];
     } else {
+      if (trimmed.length > 0) seenBody = true;
       bodyLines.push(line);
     }
   }

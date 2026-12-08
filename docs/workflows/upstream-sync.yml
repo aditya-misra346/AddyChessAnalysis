@@ -1,0 +1,39 @@
+name: Upstream Stockfish Stable Release Check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check-stable-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check latest official Stockfish 19.x stable tag
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LATEST_TAG=$(curl -s https://api.github.com/repos/official-stockfish/Stockfish/tags?per_page=10 \
+            | node -e 'const t = JSON.parse(require("fs").readFileSync(0,"utf8")); const sf = t.find(x => /^sf_19(\.\d+)?$/.test(x.name)); console.log(sf ? sf.name : "");')
+          echo "latest_tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Latest official SF19 tag: ${LATEST_TAG}"
+          if [ -z "${LATEST_TAG}" ] || [ "${LATEST_TAG}" = "sf_19" ]; then
+            echo "has_update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_update=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open update issue/PR notice when a newer sf_19.x tag appears
+        if: steps.check.outputs.has_update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.check.outputs.latest_tag }}"
+          echo "New upstream stable tag detected: ${TAG}. Run engine/build_wasm.sh against ${TAG} and verify with tests/wasm-smoke.mjs before merging."

@@ -107,8 +107,10 @@ export function AnalysisWorkspace() {
   const reviewCancelRef = useRef(false);
 
   // Retry Mistake drill state
-  const [retryModeNodeId, setRetryModeNodeId] = useState<string | null>(null);
+  const [retryQueue, setRetryQueue] = useState<string[]>([]);
   const [retryFeedback, setRetryFeedback] = useState<string | null>(null);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryModeNodeId = retryQueue[0] ?? null;
 
   // Play vs Engine state
   const [playActive, setPlayActive] = useState(false);
@@ -145,6 +147,7 @@ export function AnalysisWorkspace() {
         clientRef.current = new EngineClient({
           onError: (msg) => {
             setErrorMessage(msg);
+            setEngineStatus("error");
           },
         });
       }
@@ -162,8 +165,10 @@ export function AnalysisWorkspace() {
         setVariant(chosen);
         setEngineStatus("ready");
       } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/superseded/i.test(msg)) return;
         setEngineStatus("error");
-        setErrorMessage(err instanceof Error ? err.message : String(err));
+        setErrorMessage(msg);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,7 +187,7 @@ export function AnalysisWorkspace() {
     const client = clientRef.current;
     if (!client || engineStatus !== "ready") return;
     if (paused || reviewRunning || playActive) {
-      if (paused) client.stop();
+      if (paused || playActive) client.stop();
       return;
     }
 
@@ -285,20 +290,23 @@ export function AnalysisWorkspace() {
           if (uci === parentNode.bestMoveUci) {
             setRetryFeedback(`Great find! ${uci} was Stockfish 19's top choice.`);
             setTree((prev) => addMove(prev, uci));
-            const nextMistakes = reviewSummary?.mistakeNodeIds.filter((id) => id !== retryModeNodeId) ?? [];
-            if (nextMistakes.length > 0) {
-              setTimeout(() => {
-                const nextId = nextMistakes[0];
-                const nextNode = tree.nodes[nextId];
-                if (nextNode?.parentId) {
-                  setRetryModeNodeId(nextId);
-                  setRetryFeedback("Next mistake — find the best continuation!");
-                  setTree((prev) => goToNode(prev, nextNode.parentId!));
-                }
+            const remaining = retryQueue.slice(1);
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            if (remaining.length > 0) {
+              const nextId = remaining[0];
+              retryTimerRef.current = setTimeout(() => {
+                retryTimerRef.current = null;
+                setRetryQueue(remaining);
+                setRetryFeedback("Next mistake — find the best continuation!");
+                setTree((prev) => {
+                  const nextNode = prev.nodes[nextId];
+                  return nextNode?.parentId ? goToNode(prev, nextNode.parentId) : prev;
+                });
               }, 1100);
             } else {
-              setTimeout(() => {
-                setRetryModeNodeId(null);
+              retryTimerRef.current = setTimeout(() => {
+                retryTimerRef.current = null;
+                setRetryQueue([]);
                 setRetryFeedback(null);
               }, 1200);
             }
@@ -320,7 +328,7 @@ export function AnalysisWorkspace() {
       setTree(next);
       return true;
     },
-    [tree, retryModeNodeId, reviewSummary]
+    [tree, retryModeNodeId, retryQueue]
   );
 
   // Full local Game Review pass
@@ -333,7 +341,8 @@ export function AnalysisWorkspace() {
     reviewCancelRef.current = false;
     setReviewRunning(true);
     setPlayActive(false);
-    setRetryModeNodeId(null);
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    setRetryQueue([]);
     setReviewProgress({ done: 0, total: mainlineIds.length });
 
     let workingTree = tree;
@@ -359,7 +368,7 @@ export function AnalysisWorkspace() {
           const curId = mainlineIds[i];
           const prevNode = workingTree.nodes[prevId];
           const curNode = workingTree.nodes[curId];
-          const mover: "w" | "b" = curNode.ply % 2 === 1 ? "w" : "b";
+          const mover: "w" | "b" = curNode.color;
 
           const beforeSnap = evalsById.get(prevId);
           const afterSnap = evalsById.get(curId);
@@ -567,7 +576,8 @@ export function AnalysisWorkspace() {
             onClick={() => {
               setTree(createTree(START_FEN));
               setReviewSummary(null);
-              setRetryModeNodeId(null);
+              if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+              setRetryQueue([]);
               setPlayActive(false);
             }}
             title="Reset to Starting Position"
@@ -716,7 +726,10 @@ export function AnalysisWorkspace() {
                 setPreviewFen(null);
               }
             }}
-            onRetryInit={() => bootEngine()}
+            onRetryInit={async () => {
+              await clearNnueCache();
+              bootEngine();
+            }}
             onUploadCustomNnue={(file) => bootEngine(file)}
           />
 
@@ -739,12 +752,15 @@ export function AnalysisWorkspace() {
               onStartRetryMistake={(nodeId) => {
                 const node = tree.nodes[nodeId];
                 if (!node?.parentId) return;
-                setRetryModeNodeId(nodeId);
+                if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+                const queue = reviewSummary?.mistakeNodeIds ?? [nodeId];
+                setRetryQueue(queue);
                 setRetryFeedback("Find the best move for this position!");
                 setTree((prev) => goToNode(prev, node.parentId!));
               }}
               onExitRetryMode={() => {
-                setRetryModeNodeId(null);
+                if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+                setRetryQueue([]);
                 setRetryFeedback(null);
               }}
             />
@@ -812,12 +828,14 @@ export function AnalysisWorkspace() {
           onImportPgn={(pgn) => {
             setTree(importPgn(pgn));
             setReviewSummary(null);
-            setRetryModeNodeId(null);
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            setRetryQueue([]);
           }}
           onImportFen={(fen) => {
             setTree(createTree(fen));
             setReviewSummary(null);
-            setRetryModeNodeId(null);
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            setRetryQueue([]);
           }}
           onClose={() => setShowImport(false)}
         />
@@ -829,7 +847,8 @@ export function AnalysisWorkspace() {
           onApplyFen={(fen) => {
             setTree(createTree(fen));
             setReviewSummary(null);
-            setRetryModeNodeId(null);
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            setRetryQueue([]);
           }}
           onClose={() => setShowEditor(false)}
         />

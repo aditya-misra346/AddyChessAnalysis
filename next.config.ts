@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
           {
             key: "Cache-Control",
+            value: "public, max-age=0, must-revalidate",
+          },
+        ],
+      },
+      {
+        source: "/engine/nnue/:chunk(nn-.*)",
+        headers: [
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+          {
+            key: "Cache-Control",
             value: "public, max-age=31536000, immutable",
           },
         ],
