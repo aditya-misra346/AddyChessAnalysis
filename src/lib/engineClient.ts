@@ -163,7 +163,7 @@ export class EngineClient {
   } = {}): Promise<EngineVariant> {
     if (typeof window !== "undefined" && !window.crossOriginIsolated) {
       throw new Error(
-        "Cross-Origin Isolation (COOP/COEP) is required for Stockfish 19 multi-threaded WASM. Open this app directly in Chrome, Edge, Brave, Firefox, or Safari."
+        "Cross-Origin Isolation (COOP/COEP) is required for AddyIntelligence. Open this app directly in Chrome, Edge, Brave, Firefox, or Safari."
       );
     }
 
@@ -177,13 +177,13 @@ export class EngineClient {
       throw new Error("Engine initialization superseded");
     }
 
-    opts.onProgress?.(99, `Starting Stockfish 19 (${variant === "relaxed" ? "Relaxed SIMD" : "SIMD128"})...`);
+    opts.onProgress?.(99, "Starting AddyIntelligence...");
     await this.initWithBuffer(nnueBytes, variant, opts.preset, opts.multiPV ?? 3);
     if (myInitSeq !== this.initSeq) {
       throw new Error("Engine initialization superseded");
     }
     this.attachVisibilityListener();
-    opts.onProgress?.(100, "Stockfish 19 ready");
+    opts.onProgress?.(100, "AddyIntelligence ready");
     return variant;
   }
 
@@ -218,7 +218,7 @@ export class EngineClient {
       this.activeInitCancel = cancelInit;
 
       const timeout = setTimeout(
-        () => finish(() => reject(new Error("Stockfish 19 worker init timed out"))),
+        () => finish(() => reject(new Error("AddyIntelligence worker init timed out"))),
         45000
       );
 

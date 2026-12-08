@@ -71,17 +71,34 @@ describe("SiteFooter", () => {
   });
 });
 
-describe("EngineLinesPanel arrow legend", () => {
-  it("explains green, yellow, black, and orange arrow colors", () => {
-    const { getByText } = render(
+describe("EngineLinesPanel branding & arrow legend", () => {
+  it("shows AddyIntelligence, hides technical node/hash/WASM telemetry, and shows arrow legend", () => {
+    const { getByText, queryByText } = render(
       <EngineLinesPanel
         status="ready"
         progressPct={100}
         progressStage="Ready"
         errorMessage={null}
         crossOriginIsolated={true}
-        variant="relaxed"
-        snapshot={null}
+        variant="simd"
+        snapshot={{
+          fen: START_FEN,
+          depth: 24,
+          seldepth: 47,
+          nodes: 11528000,
+          nps: 3480000,
+          hashfull: 418,
+          lines: [
+            {
+              multipv: 1,
+              depth: 24,
+              seldepth: 47,
+              score: { type: "cp", value: 24 },
+              pvUci: ["e2e4", "e7e5"],
+              pvSan: ["e4", "e5"],
+            },
+          ],
+        }}
         paused={false}
         infiniteMode={false}
         depthCap={24}
@@ -93,6 +110,11 @@ describe("EngineLinesPanel arrow legend", () => {
         onUploadCustomNnue={() => {}}
       />
     );
+    expect(getByText("AddyIntelligence")).toBeTruthy();
+    expect(queryByText(/WASM SIMD128/i)).toBeNull();
+    expect(queryByText(/MN\/s/i)).toBeNull();
+    expect(queryByText(/nodes/i)).toBeNull();
+    expect(queryByText(/hash/i)).toBeNull();
     expect(getByText(/Green = Best/i)).toBeTruthy();
     expect(getByText(/Yellow = 2nd Best/i)).toBeTruthy();
     expect(getByText(/Black = 3rd Best/i)).toBeTruthy();

@@ -32,7 +32,7 @@ export function PlayEngineControls({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 font-extrabold text-neutral-100">
           <Swords className="w-4 h-4 text-amber-400" />
-          Play vs Stockfish 19 from Here
+          Play vs AddyIntelligence from Here
         </div>
         {engineThinking && <span className="text-xs font-bold text-amber-300 animate-pulse">Thinking...</span>}
       </div>

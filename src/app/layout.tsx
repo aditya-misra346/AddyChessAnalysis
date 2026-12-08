@@ -3,9 +3,9 @@ import { SiteFooter } from "@/components/SiteFooter";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AddyChessAnalysis — Local Stockfish 19 Chess Engine & Game Review",
+  title: "AddyChessAnalysis — AddyIntelligence Chess Engine & Game Review",
   description:
-    "AddyChessAnalysis: free local Stockfish 19 multi-threaded WASM chess analysis board with WDL eval bar, MultiPV arrows, and Chess.com-style Game Review. Made by Aditya Misra.",
+    "AddyChessAnalysis: free local AddyIntelligence chess analysis board with WDL eval bar, MultiPV arrows, and Game Review. Made by Aditya Misra.",
   manifest: "/manifest.webmanifest",
 };
 

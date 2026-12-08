@@ -93,7 +93,7 @@ export function AnalysisWorkspace() {
 
   const [engineStatus, setEngineStatus] = useState<"loading" | "ready" | "error">("loading");
   const [progressPct, setProgressPct] = useState(0);
-  const [progressStage, setProgressStage] = useState("Initializing Stockfish 19 WASM...");
+  const [progressStage, setProgressStage] = useState("Initializing AddyIntelligence...");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [variant, setVariant] = useState<EngineVariant>("simd");
   const [crossOriginIsolated, setCrossOriginIsolated] = useState(true);
@@ -146,7 +146,7 @@ export function AnalysisWorkspace() {
       setEngineStatus("loading");
       setErrorMessage(null);
       setProgressPct(1);
-      setProgressStage("Preparing Stockfish 19 WASM...");
+      setProgressStage("Preparing AddyIntelligence...");
 
       if (!clientRef.current) {
         clientRef.current = new EngineClient({
@@ -312,7 +312,7 @@ export function AnalysisWorkspace() {
         const parentNode = mistakeNode?.parentId ? tree.nodes[mistakeNode.parentId] : null;
         if (parentNode && mistakeNode) {
           if (uci === parentNode.bestMoveUci) {
-            setRetryFeedback(`Great find! ${uci} was Stockfish 19's top choice.`);
+            setRetryFeedback(`Great find! ${uci} was AddyIntelligence's top choice.`);
             setTree((prev) => addMove(prev, uci));
             const remaining = retryQueue.slice(1);
             if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
@@ -340,7 +340,7 @@ export function AnalysisWorkspace() {
             return false;
           } else {
             setRetryFeedback(
-              `Not the top move (Stockfish 19 preferred ${parentNode.bestMoveUci ?? "a stronger line"}). Try again!`
+              `Not the top move (AddyIntelligence preferred ${parentNode.bestMoveUci ?? "a stronger line"}). Try again!`
             );
             return false;
           }

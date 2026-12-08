@@ -142,12 +142,12 @@ export async function loadNnueWeights(opts: LoadNnueOptions = {}): Promise<Uint8
   if (!skipIndexedDb) {
     const cached = await readFromIdb(manifest.sha256);
     if (cached && cached.byteLength === manifest.totalBytes) {
-      onProgress?.(100, "Loaded Stockfish 19 NNUE from browser cache");
+      onProgress?.(100, "Loaded AddyIntelligence from browser cache");
       return cached;
     }
   }
 
-  onProgress?.(5, "Downloading Stockfish 19 NNUE (94 MB, cached offline once)...");
+  onProgress?.(5, "Downloading AddyIntelligence (94 MB, cached offline once)...");
   const perChunkReceived = new Array<number>(manifest.chunks.length).fill(0);
 
   const reportProgress = () => {
@@ -155,7 +155,7 @@ export async function loadNnueWeights(opts: LoadNnueOptions = {}): Promise<Uint8
     const pct = Math.min(92, Math.round(5 + (received / Math.max(1, manifest.totalBytes)) * 87));
     const mb = (received / (1024 * 1024)).toFixed(1);
     const totalMb = (manifest.totalBytes / (1024 * 1024)).toFixed(1);
-    onProgress?.(pct, `Downloading Stockfish 19 NNUE: ${mb} / ${totalMb} MB`);
+    onProgress?.(pct, `Downloading AddyIntelligence: ${mb} / ${totalMb} MB`);
   };
 
   const chunkBuffers = await Promise.all(
@@ -225,6 +225,6 @@ export async function loadNnueWeights(opts: LoadNnueOptions = {}): Promise<Uint8
     await writeToIdb(manifest.sha256, full);
   }
 
-  onProgress?.(100, "Stockfish 19 NNUE ready");
+  onProgress?.(100, "AddyIntelligence ready");
   return full;
 }

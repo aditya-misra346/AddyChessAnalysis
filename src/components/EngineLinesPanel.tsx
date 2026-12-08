@@ -24,12 +24,6 @@ export interface EngineLinesPanelProps {
   onUploadCustomNnue: (file: File) => void;
 }
 
-function formatNps(nps: number): string {
-  if (!nps) return "0 kN/s";
-  if (nps >= 1_000_000) return `${(nps / 1_000_000).toFixed(2)} MN/s`;
-  return `${Math.round(nps / 1000)} kN/s`;
-}
-
 export function EngineLinesPanel({
   status,
   progressPct,
@@ -55,25 +49,16 @@ export function EngineLinesPanel({
         <div className="flex items-center gap-2 min-w-0">
           <Cpu className="w-4 h-4 text-emerald-400 shrink-0" />
           <div className="truncate">
-            <span className="text-sm font-extrabold text-neutral-100">Stockfish 19</span>
-            <span className="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">
-              {variant === "relaxed" ? "WASM Relaxed-SIMD" : "WASM SIMD128"}
-            </span>
+            <span className="text-sm font-extrabold text-neutral-100">AddyIntelligence</span>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {snapshot && status === "ready" && (
-            <span className="text-xs font-mono font-bold text-neutral-300">
-              d{snapshot.depth}
-              <span className="hidden sm:inline">/{snapshot.seldepth}</span> · {formatNps(snapshot.nps)}
-            </span>
-          )}
           <button
             type="button"
             onClick={onToggleInfinite}
             disabled={status !== "ready"}
-            title={infiniteMode ? "Switch to depth cap" : "Go Deeper (Infinite Search)"}
+            title={infiniteMode ? "Switch to standard depth" : "Go Deeper (Infinite Search)"}
             className={`p-1.5 rounded text-xs transition ${
               infiniteMode
                 ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
@@ -99,8 +84,8 @@ export function EngineLinesPanel({
         <div className="p-3 bg-amber-950/60 border-b border-amber-700/60 text-xs text-amber-200 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
           <div>
-            <strong>Cross-Origin Isolation (SharedArrayBuffer) is inactive.</strong> Stockfish 19
-            multi-threaded WASM requires opening this site directly in Chrome, Edge, Brave, Firefox,
+            <strong>Cross-Origin Isolation (SharedArrayBuffer) is inactive.</strong> AddyIntelligence
+            requires opening this site directly in Chrome, Edge, Brave, Firefox,
             or Safari on macOS / Windows 11 (not inside an embedded WebView).
           </div>
         </div>
@@ -125,7 +110,7 @@ export function EngineLinesPanel({
       {/* Error + Retry + Manual Local NNUE Upload Fallback */}
       {status === "error" && (
         <div className="p-3 space-y-2 text-xs text-red-300 bg-red-950/30">
-          <div>{errorMessage || "Failed to start Stockfish 19 engine."}</div>
+          <div>{errorMessage || "Failed to start AddyIntelligence engine."}</div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -160,7 +145,7 @@ export function EngineLinesPanel({
             </div>
           )}
           {!paused && (!snapshot || snapshot.lines.length === 0) && (
-            <div className="px-3 py-4 text-xs text-neutral-500">Calculating Stockfish 19 lines...</div>
+            <div className="px-3 py-4 text-sm font-semibold text-neutral-400">Calculating AddyIntelligence lines...</div>
           )}
           {snapshot?.lines.map((line, lineIdx) => {
             const scoreStr = formatEvalScore(line.score);
@@ -214,18 +199,6 @@ export function EngineLinesPanel({
               </div>
             );
           })}
-          {snapshot && (
-            <div className="px-3 py-1.5 bg-neutral-950/40 flex justify-between text-xs font-mono font-semibold text-neutral-400">
-              <span>
-                Depth {snapshot.depth}
-                {!infiniteMode && depthCap ? ` / cap ${depthCap}` : " (∞)"}
-              </span>
-              <span>
-                {(snapshot.nodes / 1000).toFixed(0)}k nodes · hash {(snapshot.hashfull / 10).toFixed(1)}%
-              </span>
-            </div>
-          )}
-
           {/* Arrow Color Legend */}
           <div
             className="px-3 py-2 bg-neutral-950/60 border-t border-neutral-800/80 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-neutral-300"

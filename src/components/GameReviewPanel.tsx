@@ -101,7 +101,7 @@ export function GameReviewPanel({
           disabled={!engineReady}
           className="w-full py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-extrabold transition"
         >
-          Run Full Game Review (Stockfish 19)
+          Run Full Game Review (AddyIntelligence)
         </button>
       )}
 

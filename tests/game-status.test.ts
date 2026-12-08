@@ -14,22 +14,22 @@ describe("getGameOverInfo", () => {
     expect(getGameOverInfo(START_FEN, { playMode: true, userColor: "w" })).toBeNull();
   });
 
-  it("reports Stockfish win when user playing White is checkmated", () => {
+  it("reports AddyIntelligence win when user playing White is checkmated", () => {
     const info = getGameOverInfo(WHITE_MATED_FEN, { playMode: true, userColor: "w" });
     expect(info).not.toBeNull();
     expect(info?.reason).toBe("checkmate");
     expect(info?.winner).toBe("b");
     expect(info?.tone).toBe("loss");
-    expect(info?.title).toMatch(/Stockfish 19 Wins/i);
+    expect(info?.title).toMatch(/AddyIntelligence Wins/i);
     expect(info?.subtitle).toMatch(/checkmated/i);
   });
 
-  it("reports Stockfish win when user playing Black is checkmated", () => {
+  it("reports AddyIntelligence win when user playing Black is checkmated", () => {
     const info = getGameOverInfo(BLACK_MATED_FEN, { playMode: true, userColor: "b" });
     expect(info?.reason).toBe("checkmate");
     expect(info?.winner).toBe("w");
     expect(info?.tone).toBe("loss");
-    expect(info?.title).toMatch(/Stockfish 19 Wins/i);
+    expect(info?.title).toMatch(/AddyIntelligence Wins/i);
   });
 
   it("reports User win when user checkmates Stockfish", () => {

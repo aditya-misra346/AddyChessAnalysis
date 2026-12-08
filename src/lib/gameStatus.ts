@@ -36,14 +36,14 @@ export function getGameOverInfo(
           reason: "checkmate",
           winner,
           title: "Checkmate — You Win!",
-          subtitle: `Game over · You checkmated Stockfish 19 (${winnerName} wins).`,
+          subtitle: `Game over · You checkmated AddyIntelligence (${winnerName} wins).`,
           tone: "win",
         };
       }
       return {
         reason: "checkmate",
         winner,
-        title: "Checkmate — Stockfish 19 Wins",
+        title: "Checkmate — AddyIntelligence Wins",
         subtitle: `Game over · You have been checkmated (${winnerName} wins).`,
         tone: "loss",
       };

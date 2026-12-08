@@ -178,7 +178,7 @@ export function SettingsDrawer({
         {/* Cache Management */}
         <div className="border-t border-neutral-800 pt-3 space-y-2">
           <div className="text-neutral-400">
-            Stockfish 19 NNUE (`nn-1a298aa575a0.nnue`, 94 MB) is cached offline in IndexedDB.
+            AddyIntelligence neural network (94 MB) is cached offline in your browser.
           </div>
           <button
             type="button"
