@@ -197,7 +197,7 @@ export function ChessBoardPanel({
 
   return (
     <div
-      className="relative aspect-square w-full max-w-[min(78vh,680px)] select-none rounded-md overflow-hidden shadow-2xl border border-neutral-800"
+      className="relative aspect-square w-full max-w-[min(calc(100vw-2.75rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)] select-none touch-none rounded-md overflow-hidden shadow-2xl border border-neutral-800"
       onContextMenu={handleContextMenu}
     >
       <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
@@ -258,7 +258,7 @@ export function ChessBoardPanel({
                 {/* Rank & file coordinates */}
                 {fIdx === 0 && (
                   <span
-                    className="absolute top-0.5 left-1 text-[10px] font-bold leading-none pointer-events-none"
+                    className="absolute top-0.5 left-0.5 sm:left-1 text-[8px] sm:text-[10px] font-bold leading-none pointer-events-none"
                     style={{ color: isLight ? palette.dark : palette.light }}
                   >
                     {rank}
@@ -266,7 +266,7 @@ export function ChessBoardPanel({
                 )}
                 {rIdx === 7 && (
                   <span
-                    className="absolute bottom-0.5 right-1 text-[10px] font-bold leading-none pointer-events-none"
+                    className="absolute bottom-0.5 right-0.5 sm:right-1 text-[8px] sm:text-[10px] font-bold leading-none pointer-events-none"
                     style={{ color: isLight ? palette.dark : palette.light }}
                   >
                     {file}
@@ -305,7 +305,7 @@ export function ChessBoardPanel({
                 {badge && (
                   <div
                     title={badge.label}
-                    className="absolute -top-1 -right-1 z-20 min-w-[20px] h-[20px] px-1 rounded-full flex items-center justify-center text-[10px] font-extrabold text-white shadow-md border border-white/80 pointer-events-none"
+                    className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 z-20 min-w-[16px] h-[16px] sm:min-w-[20px] sm:h-[20px] px-0.5 sm:px-1 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-extrabold text-white shadow-md border border-white/80 pointer-events-none"
                     style={{ backgroundColor: badge.bg }}
                   >
                     {badge.symbol}
@@ -379,12 +379,12 @@ export function ChessBoardPanel({
                   setPendingPromo(null);
                   if (ok && soundEnabled) playChessSound("promote");
                 }}
-                className="w-14 h-14 rounded-lg bg-neutral-800 hover:bg-neutral-700 flex items-center justify-center transition"
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-neutral-800 hover:bg-neutral-700 flex items-center justify-center transition"
               >
                 <img
                   src={`/pieces/neo/${pendingPromo.color}${p.toUpperCase()}.svg`}
                   alt={p}
-                  className="w-11 h-11"
+                  className="w-9 h-9 sm:w-11 sm:h-11"
                 />
               </button>
             ))}

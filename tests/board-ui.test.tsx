@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/react";
 import { EvalBar } from "@/components/EvalBar";
 import { ChessBoardPanel } from "@/components/ChessBoardPanel";
+import { SiteFooter } from "@/components/SiteFooter";
 import { START_FEN } from "@/lib/moveTree";
 
 describe("EvalBar", () => {
@@ -58,5 +59,12 @@ describe("ChessBoardPanel", () => {
     expect(getByTestId("legal-e4")).toBeTruthy();
     fireEvent.click(getByTestId("sq-e4"));
     expect(onMove).toHaveBeenCalledWith("e2", "e4", undefined);
+  });
+});
+
+describe("SiteFooter", () => {
+  it("renders 'Made by Aditya Misra' branding cleanly", () => {
+    const { getByText } = render(<SiteFooter />);
+    expect(getByText(/Made by Aditya Misra/i)).toBeTruthy();
   });
 });

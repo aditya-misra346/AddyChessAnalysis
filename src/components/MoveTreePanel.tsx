@@ -168,7 +168,7 @@ export function MoveTreePanel({
       </div>
 
       {/* Move List */}
-      <div className="p-2 max-h-[220px] overflow-y-auto space-y-0.5">
+      <div className="p-2 max-h-[200px] sm:max-h-[220px] overflow-y-auto overscroll-contain space-y-0.5">
         {rows.length === 0 ? (
           <div className="text-xs text-neutral-500 text-center py-6">
             Play moves on the board or paste a PGN to analyze.
@@ -193,7 +193,7 @@ export function MoveTreePanel({
           type="button"
           onClick={onStepStart}
           title="First move (Home)"
-          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
         >
           <ChevronFirst className="w-4 h-4" />
         </button>
@@ -201,7 +201,7 @@ export function MoveTreePanel({
           type="button"
           onClick={onStepBack}
           title="Previous move (←)"
-          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -209,7 +209,7 @@ export function MoveTreePanel({
           type="button"
           onClick={onStepForward}
           title="Next move (→)"
-          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
@@ -217,7 +217,7 @@ export function MoveTreePanel({
           type="button"
           onClick={onStepEnd}
           title="Last move (End)"
-          className="py-2 flex justify-center hover:bg-neutral-800 text-neutral-300"
+          className="py-2.5 sm:py-2 flex justify-center hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300"
         >
           <ChevronLast className="w-4 h-4" />
         </button>

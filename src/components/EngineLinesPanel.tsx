@@ -64,8 +64,9 @@ export function EngineLinesPanel({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {snapshot && status === "ready" && (
-            <span className="text-[11px] font-mono text-neutral-400 hidden sm:inline">
-              d{snapshot.depth}/{snapshot.seldepth} · {formatNps(snapshot.nps)}
+            <span className="text-[10px] sm:text-[11px] font-mono text-neutral-400">
+              d{snapshot.depth}
+              <span className="hidden sm:inline">/{snapshot.seldepth}</span> · {formatNps(snapshot.nps)}
             </span>
           )}
           <button

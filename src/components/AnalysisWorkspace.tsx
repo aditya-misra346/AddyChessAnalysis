@@ -528,29 +528,30 @@ export function AnalysisWorkspace() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col transition-colors ${
+      className={`flex-1 flex flex-col transition-colors ${
         darkMode ? "bg-[#161512] text-neutral-100" : "bg-neutral-100 text-neutral-900"
       }`}
     >
       {/* Top Navbar */}
-      <header className="border-b border-neutral-800 bg-neutral-950/90 text-neutral-100 px-4 py-2.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <img src="/icon.svg" alt="AddyChessAnalysis" className="w-7 h-7 rounded" />
+      <header className="border-b border-neutral-800 bg-neutral-950/90 text-neutral-100 px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <img src="/icon.svg" alt="AddyChessAnalysis" className="w-7 h-7 rounded shrink-0" />
           <div className="truncate">
-            <h1 className="text-sm sm:text-base font-extrabold tracking-tight leading-tight">
+            <h1 className="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">
               AddyChessAnalysis
             </h1>
-            <p className="text-[10px] text-neutral-400 hidden sm:block">
+            <p className="text-[10px] text-neutral-400 hidden md:block">
               Stockfish 19 Multi-Threaded WASM · Unified Triple-Feature NNUE · Free Local Analysis
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setShowImport(true)}
-            className="px-2.5 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-xs font-medium inline-flex items-center gap-1.5"
+            title="Import / Export PGN & FEN"
+            className="min-h-[34px] min-w-[34px] px-2 sm:px-2.5 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-xs font-medium inline-flex items-center justify-center gap-1.5"
           >
             <FileText className="w-3.5 h-3.5 text-emerald-400" />
             <span className="hidden sm:inline">PGN / FEN</span>
@@ -558,7 +559,8 @@ export function AnalysisWorkspace() {
           <button
             type="button"
             onClick={() => setShowEditor(true)}
-            className="px-2.5 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-xs font-medium inline-flex items-center gap-1.5"
+            title="Board Editor"
+            className="min-h-[34px] min-w-[34px] px-2 sm:px-2.5 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-xs font-medium inline-flex items-center justify-center gap-1.5"
           >
             <Grid2X2 className="w-3.5 h-3.5 text-sky-400" />
             <span className="hidden sm:inline">Editor</span>
@@ -567,7 +569,7 @@ export function AnalysisWorkspace() {
             type="button"
             onClick={() => setFlipped((f) => !f)}
             title="Flip Board (F)"
-            className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700"
+            className="min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
           >
             <RotateCw className="w-4 h-4" />
           </button>
@@ -581,7 +583,7 @@ export function AnalysisWorkspace() {
               setPlayActive(false);
             }}
             title="Reset to Starting Position"
-            className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700"
+            className="min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -589,7 +591,7 @@ export function AnalysisWorkspace() {
             type="button"
             onClick={() => setDarkMode((d) => !d)}
             title="Toggle Dark / Light Theme"
-            className="p-1.5 rounded bg-neutral-800 hover:bg-neutral-700"
+            className="hidden sm:inline-flex min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 items-center justify-center"
           >
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -597,7 +599,7 @@ export function AnalysisWorkspace() {
             type="button"
             onClick={() => setShowSettings(true)}
             title="Engine & Board Settings"
-            className="px-2.5 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-600/40 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5"
+            className="min-h-[34px] min-w-[34px] px-2 sm:px-2.5 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-600/40 text-emerald-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
           >
             <Sliders className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Settings</span>
@@ -605,51 +607,81 @@ export function AnalysisWorkspace() {
         </div>
       </header>
 
-      {/* Main 3-Column Analysis Workspace */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)_390px] gap-3 sm:gap-4 items-start">
-        {/* Left: Eval Bar + Board grouped together on mobile */}
-        <div className="contents lg:block lg:h-[min(78vh,680px)]">
-          <div className="hidden lg:block h-full">
-            <EvalBar
-              score={activeEvalScore}
-              wdl={activeWdl}
-              turn={currentTurn}
-              flipped={flipped}
-              showWdl={showWdl}
-            />
-          </div>
-        </div>
-
-        {/* Center: Board (with inline EvalBar on small screens) */}
-        <div className="flex items-stretch justify-center gap-2 w-full">
-          <div className="lg:hidden flex">
-            <EvalBar
-              score={activeEvalScore}
-              wdl={activeWdl}
-              turn={currentTurn}
-              flipped={flipped}
-              showWdl={false}
-            />
-          </div>
-          <ChessBoardPanel
-            fen={displayFen}
+      {/* Main 3-Column Responsive Analysis Workspace (Phone -> Tablet -> Desktop -> Ultrawide) */}
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-2 sm:px-4 py-2.5 sm:py-4 grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)_390px] xl:grid-cols-[auto_minmax(0,1fr)_410px] gap-3 sm:gap-4 items-start">
+        {/* Left: Desktop Eval Bar */}
+        <div className="hidden lg:block lg:h-[min(76dvh,680px)]">
+          <EvalBar
+            score={activeEvalScore}
+            wdl={activeWdl}
+            turn={currentTurn}
             flipped={flipped}
-            theme={boardTheme}
-            lastMove={
-              !previewFen && currentNode.from && currentNode.to
-                ? { from: currentNode.from, to: currentNode.to }
-                : undefined
-            }
-            classification={!previewFen ? currentNode.classification : undefined}
-            engineArrows={previewFen ? [] : engineArrows}
-            onMove={handleUserMove}
-            interactive={!reviewRunning && (!playActive || currentTurn === playUserColor)}
-            soundEnabled={soundEnabled}
+            showWdl={showWdl}
           />
         </div>
 
+        {/* Center: Board (paired with compact EvalBar + WDL strip on phones/tablets) */}
+        <div className="flex flex-col items-center w-full gap-1.5">
+          <div className="flex items-stretch justify-center gap-1.5 sm:gap-2 w-full">
+            <div className="lg:hidden flex">
+              <EvalBar
+                score={activeEvalScore}
+                wdl={activeWdl}
+                turn={currentTurn}
+                flipped={flipped}
+                showWdl={false}
+              />
+            </div>
+            <ChessBoardPanel
+              fen={displayFen}
+              flipped={flipped}
+              theme={boardTheme}
+              lastMove={
+                !previewFen && currentNode.from && currentNode.to
+                  ? { from: currentNode.from, to: currentNode.to }
+                  : undefined
+              }
+              classification={!previewFen ? currentNode.classification : undefined}
+              engineArrows={previewFen ? [] : engineArrows}
+              onMove={handleUserMove}
+              interactive={!reviewRunning && (!playActive || currentTurn === playUserColor)}
+              soundEnabled={soundEnabled}
+            />
+          </div>
+
+          {showWdl && activeWdl && (
+            <div className="lg:hidden w-full max-w-[min(calc(100vw-1rem),70dvh,680px)] flex items-center justify-between text-[10px] font-mono text-neutral-400 px-1">
+              <span>
+                W{" "}
+                {Math.round(
+                  ((currentTurn === "w" ? activeWdl[0] : activeWdl[2]) /
+                    Math.max(1, activeWdl[0] + activeWdl[1] + activeWdl[2])) *
+                    100
+                )}
+                %
+              </span>
+              <span>
+                D{" "}
+                {Math.round(
+                  (activeWdl[1] / Math.max(1, activeWdl[0] + activeWdl[1] + activeWdl[2])) * 100
+                )}
+                %
+              </span>
+              <span>
+                B{" "}
+                {Math.round(
+                  ((currentTurn === "w" ? activeWdl[2] : activeWdl[0]) /
+                    Math.max(1, activeWdl[0] + activeWdl[1] + activeWdl[2])) *
+                    100
+                )}
+                %
+              </span>
+            </div>
+          )}
+        </div>
+
         {/* Right: Tabbed Engine, Move Tree, Eval Graph, Game Review & Play */}
-        <div className="space-y-3 w-full">
+        <div className="space-y-3 w-full max-w-[640px] mx-auto lg:max-w-none">
           {/* Panel Mode Tabs */}
           <div className="grid grid-cols-3 bg-neutral-900 border border-neutral-800 rounded-lg p-1 text-xs font-semibold">
             <button

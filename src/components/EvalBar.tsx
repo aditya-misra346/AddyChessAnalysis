@@ -33,9 +33,9 @@ export function EvalBar({ score, wdl, turn, flipped, showWdl }: EvalBarProps) {
   const scoreAtBottom = flipped ? !whiteAhead : whiteAhead;
 
   return (
-    <div className="flex flex-col items-center select-none h-full" data-testid="eval-bar">
+    <div className="flex flex-col items-center select-none h-full shrink-0" data-testid="eval-bar">
       <div
-        className="relative w-8 sm:w-9 flex-1 min-h-[280px] rounded-md overflow-hidden border border-neutral-700/80 shadow-inner"
+        className="relative w-6 sm:w-8 lg:w-9 flex-1 min-h-0 rounded-md overflow-hidden border border-neutral-700/80 shadow-inner"
         style={{ backgroundColor: bottomIsWhite ? "#2b2926" : "#f1f0ea" }}
         title={
           wdlPct
@@ -54,7 +54,7 @@ export function EvalBar({ score, wdl, turn, flipped, showWdl }: EvalBarProps) {
         <div className="absolute inset-x-0 top-1/2 h-px bg-amber-500/50 pointer-events-none" />
 
         <span
-          className={`absolute inset-x-0 text-center text-[10px] font-bold tracking-tight px-0.5 leading-none pointer-events-none ${
+          className={`absolute inset-x-0 text-center text-[9px] sm:text-[10px] font-bold tracking-tight px-0.5 leading-none pointer-events-none ${
             scoreAtBottom ? "bottom-1.5" : "top-1.5"
           } ${
             (scoreAtBottom && bottomIsWhite) || (!scoreAtBottom && !bottomIsWhite)
