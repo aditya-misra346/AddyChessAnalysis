@@ -8,8 +8,6 @@ import {
   Sliders,
   Grid2X2,
   RotateCcw,
-  Sun,
-  Moon,
   Sparkles,
   Swords,
   ListTree,
@@ -69,7 +67,6 @@ type RightTab = "analysis" | "review" | "play";
 export function AnalysisWorkspace() {
   const [tree, setTree] = useState<MoveTree>(() => createTree(START_FEN));
   const [flipped, setFlipped] = useState(false);
-  const [darkMode, setDarkMode] = useState(true);
   const [boardTheme, setBoardTheme] = useState<BoardTheme>("green");
   const [showWdl, setShowWdl] = useState(true);
   const [showArrows, setShowArrows] = useState(true);
@@ -562,11 +559,7 @@ export function AnalysisWorkspace() {
   };
 
   return (
-    <div
-      className={`flex-1 flex flex-col transition-colors ${
-        darkMode ? "bg-[#161512] text-neutral-100" : "bg-neutral-100 text-neutral-900"
-      }`}
-    >
+    <div className="flex-1 flex flex-col bg-[#161512] text-neutral-100">
       {/* Top Navbar */}
       <header className="border-b border-neutral-800 bg-neutral-950/90 text-neutral-100 px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -620,14 +613,6 @@ export function AnalysisWorkspace() {
             className="min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 inline-flex items-center justify-center"
           >
             <RotateCcw className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            title="Toggle Dark / Light Theme"
-            className="hidden sm:inline-flex min-h-[34px] min-w-[34px] p-1.5 rounded bg-neutral-800 hover:bg-neutral-700 items-center justify-center"
-          >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
           <button
             type="button"
