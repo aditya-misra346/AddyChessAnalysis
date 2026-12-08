@@ -1,5 +1,8 @@
 # Stockfish 19 Analysis Board
 
+**Live Production App:** https://stockfish19-analysis-board.vercel.app  
+**Repository:** https://github.com/aditya-misra346/stockfish19-analysis-board
+
 A free, 100% local, Chess.com-style chess analysis board and Game Review web application powered by **Stockfish 19** compiled to **multi-threaded WebAssembly SIMD (`wasm32-relaxed-simd` & `wasm32`)** with Stockfish 19's unified triple-feature NNUE (`nn-1a298aa575a0.nnue`).
 
 - **Zero install on macOS & Windows 11**: Runs directly in Chrome, Edge, Brave, Firefox, or Safari (and installable as a PWA desktop window).
@@ -18,7 +21,12 @@ npm run dev          # Opens http://localhost:3000 with COOP/COEP multi-threadin
 
 - Every push to `main` automatically deploys to Vercel production.
 - Use `./scripts/auto-commit.sh` (or `./scripts/auto-commit.sh --watch`) to run typecheck + tests and auto-commit & push local changes directly to `main`.
-- GitHub Actions (`.github/workflows/ci-and-wasm-sync.yml`) automatically rebuilds, smoke-tests, and commits verified WASM bundles whenever `engine/` changes.
+- GitHub Actions workflow templates (`ci-and-wasm-sync.yml` and `upstream-sync.yml`) are ready in `docs/workflows/`. To activate them on GitHub, grant `workflow` scope once and move them into `.github/workflows/`:
+  ```bash
+  gh auth refresh -s workflow
+  mkdir -p .github/workflows && mv docs/workflows/*.yml .github/workflows/
+  git add -A && git commit -m "ci: enable GitHub Actions workflows" && git push
+  ```
 
 ## Keyboard Shortcuts
 
