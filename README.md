@@ -1,7 +1,7 @@
-# Stockfish 19 Analysis Board
+# AddyChessAnalysis
 
-**Live Production App:** https://stockfish19-analysis-board.vercel.app  
-**Repository:** https://github.com/aditya-misra346/stockfish19-analysis-board
+**Live Production App:** https://addychessanalysis.vercel.app  
+**Repository:** https://github.com/aditya-misra346/AddyChessAnalysis
 
 A free, 100% local, Chess.com-style chess analysis board and Game Review web application powered by **Stockfish 19** compiled to **multi-threaded WebAssembly SIMD (`wasm32-relaxed-simd` & `wasm32`)** with Stockfish 19's unified triple-feature NNUE (`nn-1a298aa575a0.nnue`).
 

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Stockfish 19 Analysis Board — Local WASM Chess Engine & Game Review",
+  title: "AddyChessAnalysis — Local Stockfish 19 Chess Engine & Game Review",
   description:
-    "Free local Stockfish 19 multi-threaded WASM chess analysis board with WDL eval bar, MultiPV arrows, and Chess.com-style Game Review.",
+    "AddyChessAnalysis: free local Stockfish 19 multi-threaded WASM chess analysis board with WDL eval bar, MultiPV arrows, and Chess.com-style Game Review.",
   manifest: "/manifest.webmanifest",
 };
 

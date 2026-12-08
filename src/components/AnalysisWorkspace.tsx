@@ -535,13 +535,13 @@ export function AnalysisWorkspace() {
       {/* Top Navbar */}
       <header className="border-b border-neutral-800 bg-neutral-950/90 text-neutral-100 px-4 py-2.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <img src="/icon.svg" alt="SF19" className="w-7 h-7 rounded" />
+          <img src="/icon.svg" alt="AddyChessAnalysis" className="w-7 h-7 rounded" />
           <div className="truncate">
             <h1 className="text-sm sm:text-base font-extrabold tracking-tight leading-tight">
-              Stockfish 19 Analysis Board
+              AddyChessAnalysis
             </h1>
             <p className="text-[10px] text-neutral-400 hidden sm:block">
-              100% Local Multi-Threaded WASM · Unified Triple-Feature NNUE · Free Forever (GPL-3.0)
+              Stockfish 19 Multi-Threaded WASM · Unified Triple-Feature NNUE · Free Local Analysis
             </p>
           </div>
         </div>
