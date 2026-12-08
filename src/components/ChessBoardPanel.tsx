@@ -197,7 +197,7 @@ export function ChessBoardPanel({
 
   return (
     <div
-      className="relative aspect-square w-full max-w-[min(calc(100vw-2.75rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)] select-none touch-none rounded-md overflow-hidden shadow-2xl border border-neutral-800"
+      className="relative aspect-square w-full max-w-[min(calc(100vw-4.25rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)] select-none touch-none rounded-md overflow-hidden shadow-2xl border border-neutral-800"
       onContextMenu={handleContextMenu}
     >
       <div className="grid grid-cols-8 grid-rows-8 w-full h-full">

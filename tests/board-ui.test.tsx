@@ -23,6 +23,16 @@ describe("EvalBar", () => {
 
     rerender(
       <EvalBar
+        score={{ type: "cp", value: 1245 }}
+        turn="w"
+        flipped={false}
+        showWdl={false}
+      />
+    );
+    expect(getByText("+12")).toBeTruthy();
+
+    rerender(
+      <EvalBar
         score={{ type: "mate", value: 3 }}
         turn="w"
         flipped={true}

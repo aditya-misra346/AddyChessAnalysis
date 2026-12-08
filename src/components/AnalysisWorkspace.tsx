@@ -666,7 +666,7 @@ export function AnalysisWorkspace() {
                 showWdl={false}
               />
             </div>
-            <div className="relative flex-1 max-w-[min(calc(100vw-2.75rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)]">
+            <div className="relative flex-1 max-w-[min(calc(100vw-4.25rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)]">
               <ChessBoardPanel
                 fen={displayFen}
                 flipped={flipped}
