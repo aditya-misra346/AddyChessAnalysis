@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Vercel
+.vercel
+
+# Large NNUE weights & generated chunks (fetched on prebuild, never committed to git)
+*.nnue
+public/engine/nnue/
+engine/build_tmp/
+
+# Local scratch & SDD ledger
+.superpowers/
+.DS_Store
+*.log
+.env*.local
