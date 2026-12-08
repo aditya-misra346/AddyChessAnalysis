@@ -2,11 +2,29 @@ import type { Metadata, Viewport } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 import "./globals.css";
 
+const SITE_TITLE = "AddyChessAnalysis — AddyIntelligence Chess Engine & Game Review";
+const SITE_DESCRIPTION =
+  "Free local chess analysis board powered by AddyIntelligence with Game Review, live evaluation bar, and best-move arrows. Made by Aditya Misra.";
+
 export const metadata: Metadata = {
-  title: "AddyChessAnalysis — AddyIntelligence Chess Engine & Game Review",
-  description:
-    "AddyChessAnalysis: free local AddyIntelligence chess analysis board with WDL eval bar, MultiPV arrows, and Game Review. Made by Aditya Misra.",
+  metadataBase: new URL("https://addychessanalysis.vercel.app"),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: "AddyChessAnalysis",
+  authors: [{ name: "Aditya Misra" }],
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    title: "AddyChessAnalysis",
+    description: SITE_DESCRIPTION,
+    url: "https://addychessanalysis.vercel.app",
+    siteName: "AddyChessAnalysis",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "AddyChessAnalysis",
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = {
