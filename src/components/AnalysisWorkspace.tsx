@@ -52,8 +52,10 @@ import {
 import { playChessSound } from "@/lib/sounds";
 import { getGameOverInfo, type GameOverInfo } from "@/lib/gameStatus";
 import { buildArrowsFromSnapshot, isSnapshotReadyForArrows } from "@/lib/engineArrows";
+import { getMaterialBalance } from "@/lib/capturedPieces";
 import { EvalBar } from "./EvalBar";
 import { ChessBoardPanel, type BoardArrow, type BoardTheme } from "./ChessBoardPanel";
+import { CapturedPiecesBar } from "./CapturedPiecesBar";
 import { EngineLinesPanel } from "./EngineLinesPanel";
 import { MoveTreePanel } from "./MoveTreePanel";
 import { EvalGraph } from "./EvalGraph";
@@ -195,8 +197,9 @@ export function AnalysisWorkspace() {
   useEffect(() => {
     const client = clientRef.current;
     if (!client || engineStatus !== "ready") return;
-    if (paused || reviewRunning || playActive) {
-      if (paused || playActive) client.stop();
+    const hidePlayAnalysis = activeTab === "play" && !playGameOver && !getGameOverInfo(currentNode.fen);
+    if (paused || reviewRunning || playActive || hidePlayAnalysis) {
+      if (paused || playActive || hidePlayAnalysis) client.stop();
       return;
     }
 
@@ -260,6 +263,8 @@ export function AnalysisWorkspace() {
     paused,
     reviewRunning,
     playActive,
+    activeTab,
+    playGameOver,
     infiniteMode,
     depthCap,
     maxTimeMs,
@@ -543,18 +548,24 @@ export function AnalysisWorkspace() {
     return getGameOverInfo(currentNode.fen);
   }, [playGameOver, currentNode.id, currentNode.fen]);
 
+  // Hide the Eval Bar, engine arrows/lines, and eval graph on the Play tab while setting up or playing;
+  // show them on Analysis/Review tabs and once a Play game has ended so the user can analyze it.
+  const isPlayGameFinished = Boolean(playGameOver || currentGameOver);
+  const showEvalBar = !playActive && (activeTab !== "play" || isPlayGameFinished);
+
   // Only display finalized engine arrows (Green = #1 Best, Yellow = #2 Second Best, Black = #3 Third Best)
   // so arrows never flicker or switch while AddyIntelligence is still calculating.
   const engineArrows: BoardArrow[] = useMemo(() => {
-    if (!showArrows || playActive || retryModeNodeId) return [];
+    if (!showArrows || !showEvalBar || playActive || retryModeNodeId) return [];
     if (!lockedArrows || lockedArrows.fen !== currentNode.fen || lockedArrows.multiPV !== multiPV) {
       return [];
     }
     return lockedArrows.arrows;
-  }, [showArrows, playActive, retryModeNodeId, lockedArrows, currentNode.fen, multiPV]);
+  }, [showArrows, showEvalBar, playActive, retryModeNodeId, lockedArrows, currentNode.fen, multiPV]);
 
   const isAnalyzingArrows =
     engineStatus === "ready" &&
+    showEvalBar &&
     !paused &&
     !reviewRunning &&
     !playActive &&
@@ -570,6 +581,22 @@ export function AnalysisWorkspace() {
     null;
   const activeWdl =
     (snapshot?.fen === currentNode.fen ? snapshot.lines[0]?.wdl : undefined) ?? currentNode.wdl;
+
+  const materialBalance = useMemo(() => getMaterialBalance(displayFen), [displayFen]);
+  const displayTurn: "w" | "b" = displayFen.split(" ")[1] === "b" ? "b" : "w";
+  const topSide: "w" | "b" = flipped ? "w" : "b";
+  const bottomSide: "w" | "b" = flipped ? "b" : "w";
+  const isPlayDisplay = activeTab === "play" || playActive || Boolean(playGameOver);
+  const getSideLabel = (side: "w" | "b") => {
+    if (isPlayDisplay) {
+      if (side === playUserColor) return side === "w" ? "You (White)" : "You (Black)";
+      return playElo === null ? "AddyIntelligence (Max)" : `AddyIntelligence (${playElo})`;
+    }
+    return side === "w" ? "White" : "Black";
+  };
+  const boardWidthClass = showEvalBar
+    ? "flex-1 max-w-[min(calc(100vw-4.25rem),64dvh,640px)] lg:max-w-[min(70dvh,660px)]"
+    : "flex-1 max-w-[min(calc(100vw-1rem),66dvh,660px)] lg:max-w-[min(70dvh,660px)]";
 
   const applyPreset = (p: HardwarePresetName) => {
     setPreset(p);
@@ -684,30 +711,37 @@ export function AnalysisWorkspace() {
         </div>
       </header>
 
-      {/* Main 3-Column Responsive Analysis Workspace (Phone -> Tablet -> Desktop -> Ultrawide) */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-2 sm:px-4 py-2.5 sm:py-4 grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)_390px] xl:grid-cols-[auto_minmax(0,1fr)_410px] gap-3 sm:gap-4 items-start">
-        {/* Left: Desktop Eval Bar */}
-        <div className="hidden lg:block lg:h-[min(76dvh,680px)]">
-          <EvalBar
-            score={activeEvalScore}
-            wdl={activeWdl}
-            turn={currentTurn}
-            flipped={flipped}
-          />
-        </div>
-
-        {/* Center: Board (paired with compact EvalBar on phones/tablets) */}
+      {/* Main Responsive Analysis Workspace (Phone -> Tablet -> Desktop -> Ultrawide) */}
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-2 sm:px-4 py-2 sm:py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_410px] gap-3 sm:gap-4 items-start">
+        {/* Left/Center: Top Captured Bar + [Eval Bar + Board] + Bottom Captured Bar */}
         <div className="flex flex-col items-center w-full gap-1.5">
-          <div className="flex items-stretch justify-center gap-1.5 sm:gap-2 w-full">
-            <div className="lg:hidden flex">
-              <EvalBar
-                score={activeEvalScore}
-                wdl={activeWdl}
-                turn={currentTurn}
-                flipped={flipped}
+          {/* Top Player + Captured Pieces Bar */}
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2 w-full">
+            {showEvalBar && <div className="w-11 sm:w-12 shrink-0" aria-hidden="true" />}
+            <div className={boardWidthClass}>
+              <CapturedPiecesBar
+                side={topSide}
+                label={getSideLabel(topSide)}
+                captured={topSide === "w" ? materialBalance.white.captured : materialBalance.black.captured}
+                advantage={topSide === "w" ? materialBalance.white.advantage : materialBalance.black.advantage}
+                isTurn={!currentGameOver && displayTurn === topSide}
               />
             </div>
-            <div className="relative flex-1 max-w-[min(calc(100vw-4.25rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)]">
+          </div>
+
+          {/* Eval Bar (hidden during active Play game) + Chessboard Row */}
+          <div className="flex items-stretch justify-center gap-1.5 sm:gap-2 w-full">
+            {showEvalBar && (
+              <div className="flex shrink-0">
+                <EvalBar
+                  score={activeEvalScore}
+                  wdl={activeWdl}
+                  turn={currentTurn}
+                  flipped={flipped}
+                />
+              </div>
+            )}
+            <div className={`relative ${boardWidthClass}`}>
               <ChessBoardPanel
                 fen={displayFen}
                 flipped={flipped}
@@ -800,6 +834,20 @@ export function AnalysisWorkspace() {
               )}
             </div>
           </div>
+
+          {/* Bottom Player + Captured Pieces Bar */}
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2 w-full">
+            {showEvalBar && <div className="w-11 sm:w-12 shrink-0" aria-hidden="true" />}
+            <div className={boardWidthClass}>
+              <CapturedPiecesBar
+                side={bottomSide}
+                label={getSideLabel(bottomSide)}
+                captured={bottomSide === "w" ? materialBalance.white.captured : materialBalance.black.captured}
+                advantage={bottomSide === "w" ? materialBalance.white.advantage : materialBalance.black.advantage}
+                isTurn={!currentGameOver && displayTurn === bottomSide}
+              />
+            </div>
+          </div>
         </div>
 
         {/* Right: Tabbed Engine, Move Tree, Eval Graph, Game Review & Play */}
@@ -862,52 +910,54 @@ export function AnalysisWorkspace() {
             </Tooltip>
           </div>
 
-          <EngineLinesPanel
-            status={engineStatus}
-            progressPct={progressPct}
-            progressStage={progressStage}
-            errorMessage={errorMessage}
-            crossOriginIsolated={crossOriginIsolated}
-            variant={variant}
-            snapshot={snapshot?.fen === currentNode.fen ? snapshot : null}
-            isAnalyzing={isAnalyzingArrows}
-            paused={paused}
-            infiniteMode={infiniteMode}
-            depthCap={depthCap}
-            onTogglePause={() => setPaused((p) => !p)}
-            onToggleInfinite={() => setInfiniteMode((m) => !m)}
-            onClickPvMove={(pvUci, idx) => {
-              setPreviewFen(null);
-              setTree((prev) => {
-                let next = prev;
-                for (let i = 0; i <= idx; i++) {
-                  next = addMove(next, pvUci[i]);
-                }
-                return next;
-              });
-            }}
-            onHoverPvMove={(pvUci, idx) => {
-              if (!pvUci || idx < 0) {
+          {(showEvalBar || engineStatus !== "ready") && (
+            <EngineLinesPanel
+              status={engineStatus}
+              progressPct={progressPct}
+              progressStage={progressStage}
+              errorMessage={errorMessage}
+              crossOriginIsolated={crossOriginIsolated}
+              variant={variant}
+              snapshot={snapshot?.fen === currentNode.fen ? snapshot : null}
+              isAnalyzing={isAnalyzingArrows}
+              paused={paused}
+              infiniteMode={infiniteMode}
+              depthCap={depthCap}
+              onTogglePause={() => setPaused((p) => !p)}
+              onToggleInfinite={() => setInfiniteMode((m) => !m)}
+              onClickPvMove={(pvUci, idx) => {
                 setPreviewFen(null);
-                return;
-              }
-              try {
-                const c = new Chess(currentNode.fen);
-                for (let i = 0; i <= idx; i++) {
-                  const p = parseUciMove(pvUci[i]);
-                  if (!p || !c.move(p)) break;
+                setTree((prev) => {
+                  let next = prev;
+                  for (let i = 0; i <= idx; i++) {
+                    next = addMove(next, pvUci[i]);
+                  }
+                  return next;
+                });
+              }}
+              onHoverPvMove={(pvUci, idx) => {
+                if (!pvUci || idx < 0) {
+                  setPreviewFen(null);
+                  return;
                 }
-                setPreviewFen(c.fen());
-              } catch {
-                setPreviewFen(null);
-              }
-            }}
-            onRetryInit={async () => {
-              await clearNnueCache();
-              bootEngine();
-            }}
-            onUploadCustomNnue={(file) => bootEngine(file)}
-          />
+                try {
+                  const c = new Chess(currentNode.fen);
+                  for (let i = 0; i <= idx; i++) {
+                    const p = parseUciMove(pvUci[i]);
+                    if (!p || !c.move(p)) break;
+                  }
+                  setPreviewFen(c.fen());
+                } catch {
+                  setPreviewFen(null);
+                }
+              }}
+              onRetryInit={async () => {
+                await clearNnueCache();
+                bootEngine();
+              }}
+              onUploadCustomNnue={(file) => bootEngine(file)}
+            />
+          )}
 
           {activeTab === "review" && (
             <GameReviewPanel
@@ -955,18 +1005,25 @@ export function AnalysisWorkspace() {
               onToggleActive={() => {
                 setPlayGameOver(null);
                 setGameOverDismissedNodeId(null);
-                setPlayActive((a) => !a);
+                if (playActive) {
+                  setPlayActive(false);
+                  setActiveTab("analysis");
+                } else {
+                  setPlayActive(true);
+                }
               }}
             />
           )}
 
-          <EvalGraph
-            tree={tree}
-            onSelectNode={(id) => {
-              setPreviewFen(null);
-              setTree((t) => goToNode(t, id));
-            }}
-          />
+          {showEvalBar && (
+            <EvalGraph
+              tree={tree}
+              onSelectNode={(id) => {
+                setPreviewFen(null);
+                setTree((t) => goToNode(t, id));
+              }}
+            />
+          )}
 
           <MoveTreePanel
             tree={tree}

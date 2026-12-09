@@ -52,6 +52,61 @@ export const CLASSIFICATION_META: Record<
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const RANKS = ["8", "7", "6", "5", "4", "3", "2", "1"];
 
+type VerboseMove = ReturnType<Chess["moves"]>[number] extends string
+  ? never
+  : { from: string; to: string; flags: string; captured?: string; promotion?: string };
+
+/**
+ * Resolves standard moves AND castling gestures:
+ * - King -> 2 squares (e1->g1, e1->c1, e8->g8, e8->c8)
+ * - King -> own castling Rook (e1->h1, e1->a1, e8->h8, e8->a8)
+ * - Optional (drag): Rook -> own King (h1->e1, a1->e1, h8->e8, a8->e8)
+ */
+export function resolveMoveOrCastle(
+  chess: Chess,
+  from: string,
+  to: string,
+  allowRookToKing = false
+): VerboseMove | null {
+  const fromMoves = chess.moves({ square: from as Square, verbose: true }) as unknown as VerboseMove[];
+  const direct = fromMoves.find((m) => m.to === to);
+  if (direct) return direct;
+
+  // King -> Rook castling gesture (Chess.com / Lichess convention)
+  if (from === "e1" && to === "h1") {
+    return fromMoves.find((m) => m.to === "g1" && m.flags.includes("k")) ?? null;
+  }
+  if (from === "e1" && to === "a1") {
+    return fromMoves.find((m) => m.to === "c1" && m.flags.includes("q")) ?? null;
+  }
+  if (from === "e8" && to === "h8") {
+    return fromMoves.find((m) => m.to === "g8" && m.flags.includes("k")) ?? null;
+  }
+  if (from === "e8" && to === "a8") {
+    return fromMoves.find((m) => m.to === "c8" && m.flags.includes("q")) ?? null;
+  }
+
+  // Dragging castling Rook directly onto own King
+  if (allowRookToKing) {
+    const rookToKing: Record<string, { kingSq: string; targetSq: string; flag: string }> = {
+      "h1:e1": { kingSq: "e1", targetSq: "g1", flag: "k" },
+      "a1:e1": { kingSq: "e1", targetSq: "c1", flag: "q" },
+      "h8:e8": { kingSq: "e8", targetSq: "g8", flag: "k" },
+      "a8:e8": { kingSq: "e8", targetSq: "c8", flag: "q" },
+    };
+    const cfg = rookToKing[`${from}:${to}`];
+    if (cfg) {
+      const kingMoves = chess.moves({
+        square: cfg.kingSq as Square,
+        verbose: true,
+      }) as unknown as VerboseMove[];
+      return kingMoves.find((m) => m.to === cfg.targetSq && m.flags.includes(cfg.flag)) ?? null;
+    }
+  }
+
+  return null;
+}
+
 function squareToCoords(sq: string, flipped: boolean): { x: number; y: number } {
   const f = sq.charCodeAt(0) - 97;
   const r = 8 - Number.parseInt(sq[1], 10);
@@ -95,7 +150,7 @@ export function ChessBoardPanel({
   }, [fen]);
 
   const legalTargets = useMemo(() => {
-    const map = new Map<string, { capture: boolean; promotion: boolean }>();
+    const map = new Map<string, { capture: boolean; promotion: boolean; castle?: boolean }>();
     if (!selected || !interactive) return map;
     try {
       const moves = chess.moves({ square: selected as Square, verbose: true });
@@ -104,6 +159,15 @@ export function ChessBoardPanel({
           capture: Boolean(m.captured),
           promotion: Boolean(m.promotion),
         });
+        // Also allow clicking own castling rook when King is selected
+        if (m.flags.includes("k")) {
+          const rookSq = m.from === "e1" ? "h1" : m.from === "e8" ? "h8" : null;
+          if (rookSq) map.set(rookSq, { capture: false, promotion: false, castle: true });
+        }
+        if (m.flags.includes("q")) {
+          const rookSq = m.from === "e1" ? "a1" : m.from === "e8" ? "a8" : null;
+          if (rookSq) map.set(rookSq, { capture: false, promotion: false, castle: true });
+        }
       }
     } catch {
       // ignore
@@ -130,20 +194,19 @@ export function ChessBoardPanel({
   const displayRanks = flipped ? [...RANKS].reverse() : RANKS;
   const displayFiles = flipped ? [...FILES].reverse() : FILES;
 
-  const attemptMove = (from: string, to: string) => {
+  const attemptMove = (from: string, to: string, allowRookToKing = false) => {
     if (!interactive) return;
-    const moves = chess.moves({ square: from as Square, verbose: true });
-    const match = moves.find((m) => m.to === to);
+    const match = resolveMoveOrCastle(chess, from, to, allowRookToKing);
     if (!match) {
       setSelected(null);
       return;
     }
     if (match.promotion) {
-      setPendingPromo({ from, to, color: chess.turn() });
+      setPendingPromo({ from: match.from, to: match.to, color: chess.turn() });
       setSelected(null);
       return;
     }
-    const ok = onMove(from, to, undefined);
+    const ok = onMove(match.from, match.to, undefined);
     setSelected(null);
     if (ok && soundEnabled) {
       if (match.flags.includes("k") || match.flags.includes("q")) playChessSound("castle");
@@ -197,7 +260,7 @@ export function ChessBoardPanel({
 
   return (
     <div
-      className="relative aspect-square w-full max-w-[min(calc(100vw-4.25rem),70dvh,680px)] lg:max-w-[min(76dvh,680px)] select-none touch-none rounded-md overflow-hidden shadow-2xl border border-neutral-800"
+      className="relative aspect-square w-full select-none touch-none rounded-md overflow-hidden shadow-2xl border border-neutral-800"
       onContextMenu={handleContextMenu}
     >
       <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
@@ -233,7 +296,8 @@ export function ChessBoardPanel({
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
-                  if (dragFrom && dragFrom !== sq) attemptMove(dragFrom, sq);
+                  const source = dragFrom || e.dataTransfer?.getData("text/plain");
+                  if (source && source !== sq) attemptMove(source, sq, true);
                   setDragFrom(null);
                 }}
                 className="relative flex items-center justify-center cursor-pointer"
@@ -294,7 +358,7 @@ export function ChessBoardPanel({
                   <div
                     data-testid={`legal-${sq}`}
                     className={`absolute pointer-events-none rounded-full ${
-                      targetInfo.capture
+                      targetInfo.capture || targetInfo.castle
                         ? "inset-1 border-[5px] border-black/25"
                         : "w-[28%] h-[28%] bg-black/25"
                     }`}

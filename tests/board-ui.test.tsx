@@ -7,6 +7,8 @@ import { EngineLinesPanel } from "@/components/EngineLinesPanel";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Tooltip } from "@/components/Tooltip";
 import { PlayEngineControls } from "@/components/PlayEngineControls";
+import { CapturedPiecesBar } from "@/components/CapturedPiecesBar";
+import { getMaterialBalance } from "@/lib/capturedPieces";
 import { buildArrowsFromSnapshot, isSnapshotReadyForArrows, INFINITE_LOCK_DEPTH } from "@/lib/engineArrows";
 import type { EngineSnapshot } from "@/lib/engineClient";
 import { START_FEN } from "@/lib/moveTree";
@@ -261,5 +263,108 @@ describe("PlayEngineControls strength range", () => {
     expect(slider.min).toBe("2000");
     expect(slider.max).toBe("3190");
     expect(getByText("2000 Elo")).toBeTruthy();
+  });
+});
+
+describe("Castling gestures in ChessBoardPanel", () => {
+  const castleFen = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1";
+  const blackCastleFen = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R b KQkq - 0 1";
+
+  it("allows castling by clicking King then own Rook (White O-O and O-O-O)", () => {
+    const onMove = vi.fn(() => true);
+    const { getByTestId } = render(
+      <ChessBoardPanel
+        fen={castleFen}
+        flipped={false}
+        theme="green"
+        engineArrows={[]}
+        onMove={onMove}
+        interactive={true}
+        soundEnabled={false}
+      />
+    );
+
+    // Click White King e1 -> click White Rook h1 => kingside castle e1->g1
+    fireEvent.click(getByTestId("sq-e1"));
+    expect(getByTestId("legal-g1")).toBeTruthy();
+    expect(getByTestId("legal-h1")).toBeTruthy();
+    fireEvent.click(getByTestId("sq-h1"));
+    expect(onMove).toHaveBeenCalledWith("e1", "g1", undefined);
+
+    // Click White King e1 -> click White Rook a1 => queenside castle e1->c1
+    onMove.mockClear();
+    fireEvent.click(getByTestId("sq-e1"));
+    expect(getByTestId("legal-a1")).toBeTruthy();
+    fireEvent.click(getByTestId("sq-a1"));
+    expect(onMove).toHaveBeenCalledWith("e1", "c1", undefined);
+  });
+
+  it("allows Black castling via King->Rook click and White castling via Rook->King drag", () => {
+    const onMove = vi.fn(() => true);
+    const { getByTestId, rerender } = render(
+      <ChessBoardPanel
+        fen={blackCastleFen}
+        flipped={true}
+        theme="green"
+        engineArrows={[]}
+        onMove={onMove}
+        interactive={true}
+        soundEnabled={false}
+      />
+    );
+
+    fireEvent.click(getByTestId("sq-e8"));
+    fireEvent.click(getByTestId("sq-h8"));
+    expect(onMove).toHaveBeenCalledWith("e8", "g8", undefined);
+
+    // Drag White rook h1 onto King e1 => kingside castle e1->g1
+    onMove.mockClear();
+    rerender(
+      <ChessBoardPanel
+        fen={castleFen}
+        flipped={false}
+        theme="green"
+        engineArrows={[]}
+        onMove={onMove}
+        interactive={true}
+        soundEnabled={false}
+      />
+    );
+    fireEvent.drop(getByTestId("sq-e1"), {
+      dataTransfer: { getData: () => "h1" },
+    });
+    expect(onMove).toHaveBeenCalledWith("e1", "g1", undefined);
+  });
+});
+
+describe("Captured pieces & material advantage (Chess.com style)", () => {
+  it("computes captured pieces and net material advantage accurately", () => {
+    const start = getMaterialBalance(START_FEN);
+    expect(start.white.captured).toEqual([]);
+    expect(start.black.captured).toEqual([]);
+    expect(start.white.advantage).toBe(0);
+    expect(start.black.advantage).toBe(0);
+
+    // Black is missing a Queen and a Pawn (White captured Q + P -> +10), White is missing a Rook (Black captured R -> -5) => White +5
+    const midFen = "rnb1kbnr/ppppppp1/8/8/8/8/PPPPPPPP/1NBQKBNR w Kkq - 0 1";
+    const bal = getMaterialBalance(midFen);
+    expect(bal.white.captured).toEqual(["q", "p"]);
+    expect(bal.black.captured).toEqual(["r"]);
+    expect(bal.white.advantage).toBe(5);
+    expect(bal.black.advantage).toBe(0);
+  });
+
+  it("renders captured piece icons and +N badge in CapturedPiecesBar", () => {
+    const { getByTestId, getByText } = render(
+      <CapturedPiecesBar
+        side="w"
+        label="You (White)"
+        captured={["q", "p", "p"]}
+        advantage={11}
+        isTurn={true}
+      />
+    );
+    expect(getByText("You (White)")).toBeTruthy();
+    expect(getByTestId("material-adv-w").textContent).toBe("+11");
   });
 });
