@@ -66,14 +66,14 @@ describe("EngineClient Search-ID Fencing & Presets (Review Focus #1)", () => {
     expect(getHardwarePreset("balanced", 10)).toEqual({
       threads: 8,
       hashMb: 128,
-      depthCap: 19,
-      maxTimeMs: 1200,
+      depthCap: 18,
+      maxTimeMs: 900,
     });
     expect(getHardwarePreset("battery", 10)).toEqual({
       threads: 2,
       hashMb: 64,
-      depthCap: 16,
-      maxTimeMs: 900,
+      depthCap: 15,
+      maxTimeMs: 700,
     });
     expect(getHardwarePreset("max", 10)).toEqual({
       threads: 10,
@@ -222,13 +222,13 @@ describe("EngineClient Search-ID Fencing & Presets (Review Focus #1)", () => {
 
     const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     let finalMoves: string[] = [];
-    client.analyzePosition(fen, { depth: 19, movetimeMs: 1200, multiPV: 3 }, (snap) => {
+    client.analyzePosition(fen, { depth: 18, movetimeMs: 900, multiPV: 3 }, (snap) => {
       if (snap.isFinal) {
         finalMoves = snap.lines.map((l) => l.pvUci[0]);
       }
     });
 
-    expect(sent).toContain("go depth 19 movetime 1200");
+    expect(sent).toContain("go depth 18 movetime 900");
 
     // Completed depth 17 pass: e2e4 (#1), d2d4 (#2), g1f3 (#3)
     holder.onmessage?.({ data: { type: "uci", line: "info depth 17 multipv 1 score cp 30 pv e2e4 e7e5" } });

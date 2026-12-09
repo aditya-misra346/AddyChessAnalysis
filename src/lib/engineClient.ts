@@ -63,14 +63,14 @@ export function getHardwarePreset(
 ): HardwarePreset {
   const safeCores = Math.max(1, Math.min(16, Math.floor(cores)));
   if (preset === "battery") {
-    return { threads: Math.min(2, safeCores), hashMb: 64, depthCap: 16, maxTimeMs: 900 };
+    return { threads: Math.min(2, safeCores), hashMb: 64, depthCap: 15, maxTimeMs: 700 };
   }
   if (preset === "max") {
     return { threads: safeCores, hashMb: 512, depthCap: null, maxTimeMs: null };
   }
-  // Balanced preset: leave 1 core free for responsive UI, cap at depth 19 or 1.2s max per position
+  // Balanced preset: leave 1 core free for responsive UI, cap at depth 18 or 0.9s max per position
   const balancedThreads = Math.max(1, Math.min(8, safeCores > 2 ? safeCores - 1 : safeCores));
-  return { threads: balancedThreads, hashMb: 128, depthCap: 19, maxTimeMs: 1200 };
+  return { threads: balancedThreads, hashMb: 128, depthCap: 18, maxTimeMs: 900 };
 }
 
 /**

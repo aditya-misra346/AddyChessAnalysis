@@ -12,7 +12,7 @@ export interface StableArrow {
  * Minimum search depth before locking board arrows when running in Infinite / Max Power mode
  * (where UCI `bestmove` is never sent until the user stops or changes position).
  */
-export const INFINITE_LOCK_DEPTH = 19;
+export const INFINITE_LOCK_DEPTH = 18;
 
 const ARROW_COLORS = ["#22c55e", "#eab308", "#111827"] as const;
 const ARROW_OPACITIES = [0.85, 0.8, 0.72] as const;
