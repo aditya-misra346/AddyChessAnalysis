@@ -85,6 +85,7 @@ export function AnalysisWorkspace() {
   const [threads, setThreads] = useState(() => getHardwarePreset("balanced", maxCores).threads);
   const [hashMb, setHashMb] = useState(() => getHardwarePreset("balanced", maxCores).hashMb);
   const [depthCap, setDepthCap] = useState<number | null>(() => getHardwarePreset("balanced", maxCores).depthCap);
+  const [maxTimeMs, setMaxTimeMs] = useState<number | null>(() => getHardwarePreset("balanced", maxCores).maxTimeMs);
   const [multiPV, setMultiPV] = useState(3);
   const [infiniteMode, setInfiniteMode] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -162,7 +163,7 @@ export function AnalysisWorkspace() {
 
       try {
         const chosen = await clientRef.current.init({
-          preset: { threads, hashMb, depthCap },
+          preset: { threads, hashMb, depthCap, maxTimeMs },
           multiPV,
           customNnueFile,
           onProgress: (pct, stage) => {
@@ -202,6 +203,7 @@ export function AnalysisWorkspace() {
     const fenToAnalyze = currentNode.fen;
     const nodeId = currentNode.id;
     const targetDepth = infiniteMode ? null : depthCap;
+    const targetMaxTimeMs = infiniteMode ? null : maxTimeMs;
 
     let legalMoveCount = 3;
     // Check game over (checkmate / stalemate) before launching search
@@ -222,7 +224,7 @@ export function AnalysisWorkspace() {
 
     client.analyzePosition(
       fenToAnalyze,
-      { depth: targetDepth, multiPV },
+      { depth: targetDepth, movetimeMs: targetMaxTimeMs, multiPV },
       (snap) => {
         setSnapshot(snap);
         if (isSnapshotReadyForArrows(snap, fenToAnalyze, targetDepth, expectedLines)) {
@@ -260,6 +262,7 @@ export function AnalysisWorkspace() {
     playActive,
     infiniteMode,
     depthCap,
+    maxTimeMs,
     multiPV,
   ]);
 
@@ -574,6 +577,7 @@ export function AnalysisWorkspace() {
     setThreads(cfg.threads);
     setHashMb(cfg.hashMb);
     setDepthCap(cfg.depthCap);
+    setMaxTimeMs(cfg.maxTimeMs);
     setInfiniteMode(cfg.depthCap === null);
     clientRef.current?.setOptions({ threads: cfg.threads, hashMb: cfg.hashMb });
   };

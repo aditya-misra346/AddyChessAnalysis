@@ -17,6 +17,7 @@ export interface HardwarePreset {
   threads: number;
   hashMb: number;
   depthCap: number | null;
+  maxTimeMs: number | null;
 }
 
 export interface EngineLine {
@@ -62,14 +63,14 @@ export function getHardwarePreset(
 ): HardwarePreset {
   const safeCores = Math.max(1, Math.min(16, Math.floor(cores)));
   if (preset === "battery") {
-    return { threads: Math.min(2, safeCores), hashMb: 64, depthCap: 18 };
+    return { threads: Math.min(2, safeCores), hashMb: 64, depthCap: 16, maxTimeMs: 900 };
   }
   if (preset === "max") {
-    return { threads: safeCores, hashMb: 512, depthCap: null };
+    return { threads: safeCores, hashMb: 512, depthCap: null, maxTimeMs: null };
   }
-  // Balanced laptop preset: leave 2 cores free for smooth UI & cool thermals
-  const balancedThreads = Math.max(1, Math.min(8, safeCores > 2 ? safeCores - 2 : 1));
-  return { threads: balancedThreads, hashMb: 128, depthCap: 24 };
+  // Balanced preset: leave 1 core free for responsive UI, cap at depth 19 or 1.2s max per position
+  const balancedThreads = Math.max(1, Math.min(8, safeCores > 2 ? safeCores - 1 : safeCores));
+  return { threads: balancedThreads, hashMb: 128, depthCap: 19, maxTimeMs: 1200 };
 }
 
 /**
@@ -97,16 +98,27 @@ export function detectBestWasmVariant(): EngineVariant {
   }
 }
 
+interface RawEngineLine {
+  multipv: number;
+  depth: number;
+  seldepth: number;
+  score: EvalScore;
+  wdl?: [number, number, number];
+  pvUci: string[];
+}
+
 interface ActiveSearch {
   id: number;
   fen: string;
   turn: "w" | "b";
   depth: number | null;
-  movetimeMs?: number;
+  movetimeMs?: number | null;
   multiPV: number;
   superseded: boolean;
   stopSent: boolean;
-  linesByPv: Map<number, EngineLine>;
+  linesByPv: Map<number, RawEngineLine>;
+  lastCompletedLines: RawEngineLine[];
+  sanCache: Map<string, string[]>;
   maxDepth: number;
   seldepth: number;
   nodes: number;
@@ -135,7 +147,7 @@ export class EngineClient {
   private pausedByVisibility = false;
   private lastContinuousRequest: {
     fen: string;
-    opts: { depth: number | null; multiPV: number };
+    opts: { depth: number | null; movetimeMs?: number | null; multiPV: number };
     onUpdate: (snap: EngineSnapshot) => void;
   } | null = null;
   private onVisibilityChangeBound: (() => void) | null = null;
@@ -321,10 +333,13 @@ export class EngineClient {
           fen,
           turn: fen.split(" ")[1] === "b" ? "b" : "w",
           depth: searchOpts.depth,
+          movetimeMs: searchOpts.movetimeMs,
           multiPV: nextMultiPV,
           superseded: false,
           stopSent: false,
           linesByPv: new Map(),
+          lastCompletedLines: [],
+          sanCache: new Map(),
           maxDepth: 0,
           seldepth: 0,
           nodes: 0,
@@ -340,7 +355,7 @@ export class EngineClient {
 
   analyzePosition(
     fen: string,
-    opts: { depth: number | null; multiPV: number },
+    opts: { depth: number | null; movetimeMs?: number | null; multiPV: number },
     onUpdate: (snap: EngineSnapshot) => void
   ): number {
     this.lastContinuousRequest = { fen, opts, onUpdate };
@@ -348,6 +363,7 @@ export class EngineClient {
     return this.enqueueSearch({
       fen,
       depth: opts.depth,
+      movetimeMs: opts.movetimeMs,
       multiPV: opts.multiPV,
       onUpdate,
     });
@@ -428,7 +444,7 @@ export class EngineClient {
   private enqueueSearch(req: {
     fen: string;
     depth: number | null;
-    movetimeMs?: number;
+    movetimeMs?: number | null;
     multiPV: number;
     onUpdate?: (snap: EngineSnapshot) => void;
     onComplete?: (snap: EngineSnapshot) => void;
@@ -446,6 +462,8 @@ export class EngineClient {
       superseded: false,
       stopSent: false,
       linesByPv: new Map(),
+      lastCompletedLines: [],
+      sanCache: new Map(),
       maxDepth: 0,
       seldepth: 0,
       nodes: 0,
@@ -483,9 +501,13 @@ export class EngineClient {
       this.send(`setoption name MultiPV value ${search.multiPV}`);
     }
     this.send(`position fen ${search.fen}`);
-    if (search.movetimeMs !== undefined) {
+    const hasDepth = search.depth !== null;
+    const hasMovetime = search.movetimeMs !== undefined && search.movetimeMs !== null;
+    if (hasDepth && hasMovetime) {
+      this.send(`go depth ${search.depth} movetime ${search.movetimeMs}`);
+    } else if (hasMovetime) {
       this.send(`go movetime ${search.movetimeMs}`);
-    } else if (search.depth !== null) {
+    } else if (hasDepth) {
       this.send(`go depth ${search.depth}`);
     } else {
       this.send("go infinite");
@@ -526,7 +548,6 @@ export class EngineClient {
 
     if (info.score && info.pv.length > 0) {
       const whiteScore = toWhitePerspective(info.score, s.turn);
-      const pvSan = uciLineToSan(s.fen, info.pv.slice(0, 14));
       s.linesByPv.set(info.multipv, {
         multipv: info.multipv,
         depth: info.depth,
@@ -534,8 +555,16 @@ export class EngineClient {
         score: whiteScore,
         wdl: info.wdl,
         pvUci: info.pv,
-        pvSan,
       });
+
+      // Snapshot a clean, consistent MultiPV set whenever all tracked PVs complete the same depth
+      const currentValues = Array.from(s.linesByPv.values());
+      if (
+        currentValues.length >= Math.min(s.multiPV, Math.max(1, s.lastCompletedLines.length)) &&
+        currentValues.every((v) => v.depth === info.depth)
+      ) {
+        s.lastCompletedLines = currentValues.sort((a, b) => a.multipv - b.multipv);
+      }
     }
 
     if (s.onUpdate && !this.throttleTimer) {
@@ -549,7 +578,42 @@ export class EngineClient {
   }
 
   private buildSnapshot(s: ActiveSearch, bestMove?: string): EngineSnapshot {
-    const lines = Array.from(s.linesByPv.values()).sort((a, b) => a.multipv - b.multipv);
+    const rawSorted = Array.from(s.linesByPv.values()).sort((a, b) => a.multipv - b.multipv);
+    const seenFirstMoves = new Set<string>();
+    const mergedRaw: RawEngineLine[] = [];
+
+    const pushUnique = (list: RawEngineLine[]) => {
+      for (const line of list) {
+        if (mergedRaw.length >= s.multiPV) break;
+        const first = line.pvUci[0];
+        if (!first || seenFirstMoves.has(first)) continue;
+        seenFirstMoves.add(first);
+        mergedRaw.push(line);
+      }
+    };
+
+    // 1. Authoritative lines from the deepest (newest) iteration first
+    pushUnique(rawSorted.filter((l) => l.depth === s.maxDepth));
+    // 2. Backfill remaining ranks in true rank order from the last completed depth pass
+    pushUnique(s.lastCompletedLines);
+    // 3. Fallback to any other partial-depth lines if no completed pass exists yet
+    pushUnique(rawSorted);
+
+    const lines: EngineLine[] = mergedRaw.map((raw, idx) => {
+      const pvSlice = raw.pvUci.slice(0, 14);
+      const cacheKey = pvSlice.join(" ");
+      let pvSan = s.sanCache.get(cacheKey);
+      if (!pvSan) {
+        pvSan = uciLineToSan(s.fen, pvSlice);
+        s.sanCache.set(cacheKey, pvSan);
+      }
+      return {
+        ...raw,
+        multipv: idx + 1,
+        pvSan,
+      };
+    });
+
     return {
       fen: s.fen,
       depth: s.maxDepth,
@@ -586,7 +650,13 @@ export class EngineClient {
         this.pausedByVisibility = false;
         if (this.lastContinuousRequest) {
           const { fen, opts, onUpdate } = this.lastContinuousRequest;
-          this.enqueueSearch({ fen, depth: opts.depth, multiPV: opts.multiPV, onUpdate });
+          this.enqueueSearch({
+            fen,
+            depth: opts.depth,
+            movetimeMs: opts.movetimeMs,
+            multiPV: opts.multiPV,
+            onUpdate,
+          });
         }
       }
     };

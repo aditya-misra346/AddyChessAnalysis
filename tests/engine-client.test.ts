@@ -66,17 +66,20 @@ describe("EngineClient Search-ID Fencing & Presets (Review Focus #1)", () => {
     expect(getHardwarePreset("balanced", 10)).toEqual({
       threads: 8,
       hashMb: 128,
-      depthCap: 24,
+      depthCap: 19,
+      maxTimeMs: 1200,
     });
     expect(getHardwarePreset("battery", 10)).toEqual({
       threads: 2,
       hashMb: 64,
-      depthCap: 18,
+      depthCap: 16,
+      maxTimeMs: 900,
     });
     expect(getHardwarePreset("max", 10)).toEqual({
       threads: 10,
       hashMb: 512,
       depthCap: null,
+      maxTimeMs: null,
     });
   });
 
@@ -190,5 +193,52 @@ describe("EngineClient Search-ID Fencing & Presets (Review Focus #1)", () => {
 
     expect(updates[0]).toEqual({ depth: 15, isFinal: false });
     expect(updates[updates.length - 1]).toEqual({ depth: 24, isFinal: true });
+  });
+
+  it("sends combined go depth + movetime and deduplicates MultiPV lines on mid-iteration stop", async () => {
+    const sent: string[] = [];
+    const holder: { onmessage: ((ev: { data: unknown }) => void) | null } = { onmessage: null };
+    const fakeWorker: WorkerLike = {
+      postMessage: (msg: unknown) => {
+        const m = msg as { type: string; cmd?: string };
+        if (m.type === "init") {
+          queueMicrotask(() => holder.onmessage?.({ data: { type: "ready" } }));
+        } else if (m.type === "cmd" && m.cmd) {
+          sent.push(m.cmd);
+        }
+      },
+      terminate: vi.fn(),
+      set onmessage(fn: ((ev: { data: unknown }) => void) | null) {
+        holder.onmessage = fn;
+      },
+      get onmessage() {
+        return holder.onmessage;
+      },
+      onerror: null,
+    };
+
+    const client = new EngineClient({ workerFactory: () => fakeWorker });
+    await client.initWithBuffer(new Uint8Array([1, 2, 3]), "simd");
+
+    const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    let finalMoves: string[] = [];
+    client.analyzePosition(fen, { depth: 19, movetimeMs: 1200, multiPV: 3 }, (snap) => {
+      if (snap.isFinal) {
+        finalMoves = snap.lines.map((l) => l.pvUci[0]);
+      }
+    });
+
+    expect(sent).toContain("go depth 19 movetime 1200");
+
+    // Completed depth 17 pass: e2e4 (#1), d2d4 (#2), g1f3 (#3)
+    holder.onmessage?.({ data: { type: "uci", line: "info depth 17 multipv 1 score cp 30 pv e2e4 e7e5" } });
+    holder.onmessage?.({ data: { type: "uci", line: "info depth 17 multipv 2 score cp 28 pv d2d4 d7d5" } });
+    holder.onmessage?.({ data: { type: "uci", line: "info depth 17 multipv 3 score cp 22 pv g1f3 g8f6" } });
+    // Depth 18 starts: d2d4 overtakes #1, then movetime stops BEFORE multipv 2 updates
+    holder.onmessage?.({ data: { type: "uci", line: "info depth 18 multipv 1 score cp 32 pv d2d4 d7d5" } });
+    holder.onmessage?.({ data: { type: "uci", line: "bestmove d2d4 ponder d7d5" } });
+
+    // Must preserve 3 distinct top moves in true rank order without duplicating d2d4
+    expect(finalMoves).toEqual(["d2d4", "e2e4", "g1f3"]);
   });
 });
